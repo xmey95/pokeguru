@@ -2,18 +2,27 @@ import {createHash} from 'node:crypto'
 import {expect,it} from 'vitest'
 import {shareGuideDataText} from '../src/main/guide-wire-text-sharing'
 import {packGuideDataV3,packGuideDataV4,pruneGuideDataDictionary,reorderGuideDataReferences,unpackGuideDataV3,GUIDE_WIRE_V3_INSTRUCTIONS,GUIDE_WIRE_V4_INSTRUCTIONS} from '../src/main/guide-wire-dense'
-import {planGuideRequest,localGuideTokens,unpackGuideData} from '../src/main/guide-request-budget'
+import {createGuideRequestPlanner,planGuideRequest,localGuideTokens,unpackGuideData} from '../src/main/guide-request-budget'
 
 const prefix='Original source and complete physical conditions remain available. No quantity, resource or consequence is omitted. '
 const suffix=' Preserve every condition and original source identity, including Pokémon 🐦 and whitespace.\n'
 const fixture=()=>({rows:Array.from({length:80},(_,i)=>({id:'independent-'+i,text:prefix+'The independent decision is '+i+'.'+suffix})),literals:[['+',prefix+'literal'+suffix],['^0',0,-4],['?',-2],['!',1],-3],source:JSON.stringify({text:prefix+'Original JSON "quote"'+suffix,count:12}),conditions:'  '+prefix+'different'+suffix+'  '})
-it('shares repeated literal fragments while preserving all fields, Unicode, source JSON, escapes and property order',()=>{
- const data=fixture(),original=JSON.stringify(data),encoded:any=packGuideDataV4(data),before=JSON.stringify(encoded),shared:any=shareGuideDataText(encoded)
+it.each([false,true])('shares literal fragments with edgesOnly=%s, preserving fields, Unicode, source JSON, escapes and property order',edgesOnly=>{
+ const data=fixture(),original=JSON.stringify(data),encoded:any=packGuideDataV4(data),before=JSON.stringify(encoded),shared:any=shareGuideDataText(encoded,edgesOnly)
  expect(JSON.stringify(unpackGuideDataV3(shared))).toBe(original)
  expect(JSON.stringify(unpackGuideDataV3(reorderGuideDataReferences(pruneGuideDataDictionary(shared))))).toBe(original)
  expect(shared.encoding).toBe(encoded.encoding);expect(shared.expandedHash).toBe(encoded.expandedHash)
  expect(JSON.stringify(shared).length).toBeLessThan(before.length)
  expect(JSON.stringify(data)).toBe(original);expect(JSON.stringify(encoded)).toBe(before)
+})
+it('adopts an admissible smaller text encoding and preserves it deterministically on reopen',()=>{
+ const data=fixture(),run=(v:2|3)=>createGuideRequestPlanner(true,v)('review-finite-guide','Read every original condition.',data,{},[],12,1,1,true,true,true,true)
+ const base=run(2),current=run(3)
+ expect(current.budget.fits).toBe(true)
+ expect(current.budget.visibleTokens).toBeLessThan(base.budget.visibleTokens)
+ expect(current.budget.reservedOutput).toBe(base.budget.reservedOutput)
+ expect(unpackGuideData(current.data)).toEqual(data)
+ expect(run(3).prompt).toBe(current.prompt)
 })
 it('rejects forged hashes, missing originals and other encodings before sharing any text',()=>{
  const encoded:any=packGuideDataV4(fixture()),bad=structuredClone(encoded);bad.expandedHash='forged'

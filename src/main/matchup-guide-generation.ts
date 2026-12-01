@@ -1,7 +1,7 @@
 import {cachedReviewPartition} from './guide-review-cache'
 import {constructFiniteGuideContent} from './guide-finite-generation'
 import {guideUntilValidAuthority,GUIDE_UNLIMITED_CAPACITY} from './guide-run-policy'
-import {auditTransportData} from './guide-audit-transport'
+import {guideTransportData} from './guide-audit-transport'
 import {guideTransportVersion} from './guide-transport-selection'
 import {constructFiniteGuideSetup} from './guide-finite-setup'
 import {guideSegmentNativeSchema} from './guide-segments'
@@ -390,8 +390,8 @@ export async function generateDeepGuide(options: {
     const constraints=failedPath&&caseId?nativeRepairConstraint(boundGuideSchema(singleNativeSchema(caseId),data.packet,plannedOpponent),failedPath[1]):[]
     return {...data,nativeSchemaFeedback:failedPath?{caseId,path:failedPath[1],constraints}:null,...previous?{previousNativeRepairFailure:previous}:{}}
   }
-  const planGuideRequest=createGuideRequestPlanner(untilValid,transportVersion===2)
-  const forTransport=(stage:string,data:unknown,schema:object)=>transportVersion===2?auditTransportData(stage,data,schema):data
+  const planGuideRequest=createGuideRequestPlanner(untilValid,transportVersion)
+  const forTransport=(stage:string,data:unknown,schema:object)=>guideTransportData(transportVersion,stage,data,schema)
   const estimate=(stage:string,task:string,data:unknown,schema:object,reserve:number,units=1,instructionOverride?:string)=>{
     const {suppliedData,inputPacket}=prepareData(stage,data)
     const result=planGuideRequest(stage,(instructionOverride??stageInstructions(stage))+'\n\nFASE: '+stage+'\n'+task,forTransport(stage,executionData(stage,suppliedData),schema),outputFor(stage,schema,inputPacket,instructionOverride!==undefined),samples,attemptLimit-attempts.length,reserve,units,minimumVisibleTransport,compact,executionBudget,deltaRepair)
@@ -443,13 +443,17 @@ export async function generateDeepGuide(options: {
         });return matching.slice(-1)
       }):[]
       const actualData=executionData(stage,{...suppliedData as object,...invalid?{previousInvalid:{message:invalid.value.message,raw:priorInvalid?.raw??null}}:{},...rejectedCache?{previousIncompleteRepair:{message:rejectedCache.message,cachedResultHash:rejectedCache.valueHash},previousUnresolvedReviews:unresolvedScenarioReviews(compactTurnDraft(draft),packet.basis.dependencyHash,config,repairHistory)}:{},...timeouts.length?{previousTimeouts:timeouts}:{}})
-      const planned=adaptive?planGuideRequest(stage,requestInstructions+'\n\nFASE: '+stage+'\n'+task,forTransport(stage,actualData,schema),outputSchema,samples,attemptLimit-attempts.length,reserveCalls,units,minimumVisibleTransport,compact,executionBudget,deltaRepair):null
+      const wireData = adaptive ? forTransport(stage,actualData,schema) : actualData
+      const planned=adaptive?planGuideRequest(stage,requestInstructions+'\n\nFASE: '+stage+'\n'+task,wireData,outputSchema,samples,attemptLimit-attempts.length,reserveCalls,units,minimumVisibleTransport,compact,executionBudget,deltaRepair):null
       if(planned){lastBudget=planned.budget;const budget=guideBudgetSnapshot(planned.budget),complete=delivery?preflightGuideDelivery(work.archive,stage,[{stage,data:actualData,deliveryFollowupKeys:protocol?.deliveryFollowupKeys,deliveryRepairReserve:protocol?.deliveryRepairReserve}],budget):budget;work.budget(complete);work.archive.saveValue('guide-token-candidate',guideHash(planned.budget),planned.budget);assertGuideRequestFits(planned);work.archive.saveValue('guide-token-plan',String(attempts.length+1).padStart(3,'0'),planned.budget)}
       const actualPrompt=planned?.prompt??legacyActualPrompt
       work.promptBytes(Buffer.byteLength(actualPrompt,'utf8'))
       if(Buffer.byteLength(actualPrompt,'utf8')>500_000)throw new Error('Il contesto della riparazione supera il limite verificabile; nessuna prova viene troncata.')
       work.archive.saveValue('guide-prompt', guideHash(actualPrompt), { stage, prompt: actualPrompt, config })
-      if(planned)work.archive.saveValue('guide-input-scope',guideHash(actualPrompt),{stage,selectedOpponent:plannedOpponent??null,included:inputPacket.sources.map(s=>s.id),omitted:packet.sources.filter(s=>!inputPacket.sources.some(i=>i.id===s.id)).map(s=>s.id),globalDependencyHash:packet.basis.dependencyHash})
+      if(planned){
+        const metadataOnly: string[] = transportVersion===3 ? (wireData.packet?.sources??[]).filter((s:any)=>s.kind==='aggregate'&&s.contentOmitted===true&&s.content===undefined).map((s:any)=>s.id) : []
+        work.archive.saveValue('guide-input-scope',guideHash(actualPrompt),{stage,selectedOpponent:plannedOpponent??null,included:inputPacket.sources.filter(s=>!metadataOnly.includes(s.id)).map(s=>s.id),omitted:packet.sources.filter(s=>!inputPacket.sources.some(i=>i.id===s.id)).map(s=>s.id),...metadataOnly.length?{metadataOnly}:{},globalDependencyHash:packet.basis.dependencyHash})
+      }
       // Identical prompts reuse immutable facts. A timeout changes the remaining
       // call budget, which belongs to the invocation-keyed guide-token-plan.
       if(planned&&!work.archive.value('guide-call-data',guideHash(actualPrompt)))work.archive.saveValue('guide-call-data',guideHash(actualPrompt),{stage,data:actualData,encoding:planned.budget.encoding})

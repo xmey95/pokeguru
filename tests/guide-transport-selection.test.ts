@@ -6,7 +6,8 @@ import {appGuideWorkflowInput,authorizeAppGuideWorkflow} from '../src/main/guide
 import {authorizeGuideUntilValid} from '../src/main/guide-run-policy'
 import {guideTransportVersion,hasMinimumGuideTransport,pinMinimumGuideTransport} from '../src/main/guide-transport-selection'
 import {createGuideRequestPlanner,unpackGuideData} from '../src/main/guide-request-budget'
-import {auditTransportData} from '../src/main/guide-audit-transport'
+import {auditTransportData,guideTransportData} from '../src/main/guide-audit-transport'
+import {guideSource} from '../src/main/matchup-guide-packet'
 
 const config={provider:'codex' as const,source:'global' as const,model:null,reasoningEffort:null}
 it('pins compact selection on new app actions and retains it across paid recovery',()=>{
@@ -15,21 +16,21 @@ it('pins compact selection on new app actions and retains it across paid recover
   authorizeAppGuideWorkflow(work,f.job,f.options.packet,config);expect(hasMinimumGuideTransport(work.archive)).toBe(true)
   work.archive.saveValue('guide-attempt-start','001',{sequence:1});const workflow=readAiWorkflow(dir,f.jobs,f.job.id)
   work.close();work=new AiAnalysisWork(dir,f.jobs,f.job.id,new AbortController().signal);authorizeAppGuideWorkflow(work,f.job,f.options.packet,config)
-  expect(guideTransportVersion(work.archive)).toBe(2);expect(readAiWorkflow(dir,f.jobs,f.job.id)).toEqual(workflow)
+  expect(guideTransportVersion(work.archive)).toBe(3);expect(readAiWorkflow(dir,f.jobs,f.job.id)).toEqual(workflow)
   expect(()=>pinMinimumGuideTransport(work.archive,f.options.packet,{...config,model:'different'})).toThrow('modello')
  }finally{work.close();f.close()}
 })
-it('retains the first minimum-visible format when reopening an existing paid v1 workflow',()=>{
- const f=deliveryApplicationFixture(),dir=join(f.folder,'v1')
- let work=new AiAnalysisWork(dir,f.jobs,f.job.id,new AbortController().signal,{...appGuideWorkflowInput('matchup-generate',[],true),guideTransport:'minimum-visible-v1'})
+it.each([1,2] as const)('retains the original format when reopening a paid v%i workflow',version=>{
+ const f=deliveryApplicationFixture(),dir=join(f.folder,'legacy-transport')
+ let work=new AiAnalysisWork(dir,f.jobs,f.job.id,new AbortController().signal,{...appGuideWorkflowInput('matchup-generate',[],true),guideTransport:`minimum-visible-v${version}`})
  try{
   authorizeAppGuideWorkflow(work,f.job,f.options.packet,config)
   work.archive.saveValue('guide-attempt-start','001',{sequence:1})
   work.close()
   work=new AiAnalysisWork(dir,f.jobs,f.job.id,new AbortController().signal,appGuideWorkflowInput('matchup-generate',[],true))
   authorizeAppGuideWorkflow(work,f.job,f.options.packet,config)
-  expect(guideTransportVersion(work.archive)).toBe(1)
-  expect(()=>pinMinimumGuideTransport(work.archive,f.options.packet,config,2)).toThrow('Versione')
+  expect(guideTransportVersion(work.archive)).toBe(version)
+  expect(()=>pinMinimumGuideTransport(work.archive,f.options.packet,config,3)).toThrow('Versione')
  }finally{work.close();f.close()}
 })
 it('matches quantitative response contracts by ID and retains every fact, task and repair in the projected batch',()=>{
@@ -48,6 +49,26 @@ it('matches quantitative response contracts by ID and retains every fact, task a
   {...data,units:[units[0],{...units[1],data:{...units[1].data,reviewSchema:contracts[0]}}]}
  ])expect(auditTransportData(stage,mismatched,schema)).toBe(mismatched)
  expect(JSON.stringify([data,schema])).toBe(original)
+})
+it('retains exact cards, rules, both lists, retry evidence and independently scoped packets during physical repair',()=>{
+ const stage='segments-finite-position-repair',body='archived observation '.repeat(40)
+ const aggregate=guideSource('events','aggregate','Original events','https://example.test/event',body)
+ const other=guideSource('events','aggregate','Different snapshot',null,body+' child')
+ const card=guideSource('card:p','card','Card',null,body),rules=guideSource('rules','rules','Rules',null,body)
+ const small=guideSource('small','aggregate','Short',null,'small')
+ const invalid={...aggregate,id:'inconsistent',hash:'mismatch'}
+ const packet={ourList:{cards:[1]},opponentLists:[{cards:[2]}],sources:[aggregate,card,rules,small,invalid]}
+ const child={...packet,sources:[other,rules,card]}
+ const unit={stage:'segment-position-repair-case-2',data:{packet:child,previousInvalid:{raw:body},candidates:[1]}}
+ const data={packet,units:[unit]},original=JSON.stringify(data)
+ const sent=guideTransportData(3,stage,data,{})
+ const marker=(s:typeof aggregate)=>{const {content,...rest}=s;return {...rest,contentOmitted:true}}
+ expect(sent).toEqual({packet:{...packet,sources:[marker(aggregate),card,rules,small,invalid]},units:[{...unit,data:{...unit.data,packet:{...child,sources:[marker(other),rules,card]}}}]})
+ expect(JSON.stringify(data)).toBe(original)
+ for(const version of [1,2] as const)expect(guideTransportData(version,stage,data,{})).toBe(data)
+ for(const otherStage of ['review-finite-guide','prose-finite-units','review-premise-main','review-premise-audit-language'])expect(guideTransportData(3,otherStage,data,{})).toBe(data)
+ const mixed={packet,units:[unit,{...unit,stage:'other-task'}]}
+ expect(guideTransportData(3,stage,mixed,{})).toBe(mixed)
 })
 it('locates the failed quoted quantity in the rejected v4 response, preserving that response and its verdict',()=>{
  const stage='review-premise-audit-language',reviewSchema={type:'object'}

@@ -2907,3 +2907,8 @@ Accettazione: distinzione tra saldo della singola stampa e somma completa della 
 
 - **Backlog** per R-07/R-10/R-11/R-13/R-14. Eredita da APP-263 la verifica del ciclo sintetico a freddo e della ripresa, con riferimento 60 s/10 s/768 MiB. L’ultimo esito negativo è registrato in APP-262.
 - Al primo nuovo uso ordinario distinguere generazione, riprese e riparazioni, uso registrato per fase, input in cache, usage mancanti ed esito qualitativo. Conservare le tre guide già approvate. Il beneficio dovuto a eventuali chiamate evitate richiede misure reali.
+
+## APP-265 — Ridurre l’input dei controlli fisici e i testi ripetuti delle guide
+
+- **Done** il 1° dicembre 2026 per R-07/R-10/R-13/R-14. Su richiesta dell’utente, il nuovo trasporto invia i soli metadati degli aggregati in due fasi fisiche e condivide prefissi e suffissi testuali quando si ottiene un prompt più piccolo.
+- **Verifica.** Rispetto ad APP-263, input visibile −3,14% su 54 mediane per fase, −21,70% sui 130 audit quantitativi e −42,95% sulle 32 riparazioni della posizione. Dati riespansi e riconciliati con gli originali, typecheck e build riusciti, 247 test in 26 file superati in un unico giro. I job v1 e v2 mantengono le proprie richieste alla riapertura. Il consumo conteggiato dal provider sul prossimo uso ordinario resta in APP-264. [Rapporto e riproduzione](pilots/APP-259/TOKEN-COST-APP-265.md).

@@ -1,4 +1,5 @@
 import {auditSourceQuantities, missingAuditQuoteValue} from './guide-audit-source-quantities'
+import {guideHash,type GuidePacket} from './matchup-guide-packet'
 
 // Pinpoint the rejected witness using the same numeric parser as the reader.
 // The original quote and rejection remain in previousInvalid. No replacement
@@ -47,4 +48,36 @@ export function auditTransportData(stage: string, data: any, batchSchema: any): 
   // delivered inside the packet and each unit, including on retries.
   const {developmentCandidates, ourCapabilities, opponentCapabilities, ...context} = data
   return {...context, units}
+}
+
+// Tournament observations cannot supply a printed quantity or establish a
+// board position. Keep their identifiers (also valid as names), provenance
+// and digest. Lists, card/rule text, corrections and retry evidence stay whole.
+function physicalEvidence(packet: GuidePacket) {
+  let changed = false
+  const sources = packet.sources.map(source => {
+    if (source?.kind !== 'aggregate' || typeof source.content !== 'string' ||
+        source.content.length < 256 || guideHash(source.content) !== source.hash) return source
+    const {content, ...metadata} = source
+    changed = true
+    return {...metadata, contentOmitted: true}
+  })
+  return changed ? {...packet, sources} : packet
+}
+
+export function guideTransportData(version: 1|2|3|undefined, stage: string, data: any, schema: object): any {
+  if (version === undefined || version === 1) return data
+  const projected: any = auditTransportData(stage,data,schema)
+  if (version === 2) return projected
+  const numericAudit = stage === 'review-premise-audit-language' && projected !== data
+  const positionRepair = stage === 'segments-finite-position-repair'
+  if ((!numericAudit && !positionRepair) || !Array.isArray(projected?.packet?.sources) || !Array.isArray(projected.units) || !projected.units.length) return projected
+  const prefix = numericAudit ? 'review-premise-audit-language-' : 'segment-position-repair-'
+  if (!projected.units.every((u:any) => typeof u?.stage === 'string' && u.stage.startsWith(prefix) && Array.isArray(u.data?.packet?.sources))) return projected
+  const packet = physicalEvidence(projected.packet)
+  const units = projected.units.map((unit:any) => {
+    const childPacket = unit.data.packet === projected.packet ? packet : physicalEvidence(unit.data.packet)
+    return childPacket === unit.data.packet ? unit : {...unit, data:{...unit.data, packet:childPacket}}
+  })
+  return {...projected, packet, units}
 }

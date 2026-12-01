@@ -115,14 +115,16 @@ class GuideMeasurementCache{
     this.values.set(key,value);this.bytes+=bytes
   }
 }
-export function planGuideRequest(...args:GuidePlanArguments){return planGuideRequestWithCache(undefined,false,false,...args)}
+export function planGuideRequest(...args:GuidePlanArguments){return planGuideRequestWithCache(undefined,false,1,...args)}
 /** A new planner is scoped to one generation/reopen, never shared across jobs.
  * Every invocation still evaluates all candidate encodings and current limits. */
-export function createGuideRequestPlanner(requestOverhead=false, pruneFittingDictionary=false){
+export function createGuideRequestPlanner(requestOverhead=false, transportVersion:1|2|3|boolean=1){
   const cache=new GuideMeasurementCache()
-  return (...args:GuidePlanArguments)=>planGuideRequestWithCache(cache,requestOverhead,pruneFittingDictionary,...args)
+  // The earlier second argument was the opt-in flag for v2 dictionary pruning.
+  const version=typeof transportVersion==='boolean'?(transportVersion?2:1):transportVersion
+  return (...args:GuidePlanArguments)=>planGuideRequestWithCache(cache,requestOverhead,version,...args)
 }
-function planGuideRequestWithCache(cache:GuideMeasurementCache|undefined,requestOverhead:boolean,pruneFittingDictionary:boolean,stage:string,instructions:string,data:unknown,schema:object,samples:GuideBudgetSample[],remainingCalls:number,reservedCalls:number,units=1,preferTarget=false,wireV2=false,optimizedSharing=false,dense=false){
+function planGuideRequestWithCache(cache:GuideMeasurementCache|undefined,requestOverhead:boolean,transportVersion:1|2|3,stage:string,instructions:string,data:unknown,schema:object,samples:GuideBudgetSample[],remainingCalls:number,reservedCalls:number,units=1,preferTarget=false,wireV2=false,optimizedSharing=false,dense=false){
   const {family,reservedOutput,estimatedResponseCharacters}=guideRequestOutputReservation(stage,samples,units)
   const measured=(s:GuideBudgetSample)=>s.requestReconciled===true&&Number.isSafeInteger(s.requestInputTokens)&&s.requestInputTokens!>0&&s.requestInputTokens!<=s.inputTokens
   const calibrationFactor=Math.max(1.12,...samples.filter(s=>s.visibleTokens>0&&s.inputTokens>0).map(s=>(measured(s)?s.requestInputTokens!:s.inputTokens)/s.visibleTokens*1.1))
@@ -169,9 +171,20 @@ function planGuideRequestWithCache(cache:GuideMeasurementCache|undefined,request
     return {...plan,budget:{...plan.budget,estimatedInput,fits,fitsTarget:fits&&estimatedInput<=GUIDE_BUDGET_POLICY.inputTarget,calibrationFactor:model.visibleFactor,calibration:{...calibration!,factor:model.visibleFactor,...model,legacyRatioFactor:calibrationFactor}}}
   }
   const best=choose()
-  if (pruneFittingDictionary && best.budget.fits && (best.budget.encoding === 'shared-v3' || best.budget.encoding === 'shared-v4')) {
-    const pruned = evaluate(() => pruneGuideDataDictionary(best.data), best.budget.encoding, 'pruned-' + hash(best.prompt))
-    if (pruned.budget.fits && pruned.budget.visibleTokens < best.budget.visibleTokens) return pruned
+  if (transportVersion>=2 && best.budget.fits && dense) {
+    let previous = best
+    if (best.budget.encoding === 'shared-v3' || best.budget.encoding === 'shared-v4') {
+      const pruned = evaluate(() => pruneGuideDataDictionary(best.data), best.budget.encoding, 'pruned-' + hash(best.prompt))
+      if (pruned.budget.fits && pruned.budget.visibleTokens < best.budget.visibleTokens) previous = pruned
+    }
+    if(transportVersion===3){
+      const source=candidates.find(c=>c.budget.encoding==='shared-v4'&&c.budget.bytes<=GUIDE_BUDGET_POLICY.requestBytes)
+      if(source){
+        const shared=evaluate(()=>pruneGuideDataDictionary(shareGuideDataText(source.data,true)),'shared-v4','shared-edges-'+hash(source.prompt))
+        if(shared.budget.fits && shared.budget.visibleTokens<previous.budget.visibleTokens)return shared
+      }
+    }
+    return previous
   }
   // Preserve every previously admissible request/cache identity. A reference
   // permutation can only help a size stop; it cannot renew calls or output.
