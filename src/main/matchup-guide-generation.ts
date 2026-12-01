@@ -53,7 +53,7 @@ import {tacticalFrontier} from '../shared/guide-tactical-frontier'
 import {guideScenarioSchemaV15,guidePatchSchemaV15,singleScenarioSchemaV15} from './matchup-guide-schema'
 import {createGuideRequestPlanner,assertGuideRequestFits,scaleGuideUnits,guideBudgetSnapshot,guideBudgetStop,guideRequestTimeout,guideScenarioRepairReserve,guideRequestOutputFits,type GuideBudgetSample,type GuideBudgetResult} from './guide-request-budget'
 import {guideScenarioSchemaV14,guidePatchSchemaV14,singleScenarioSchemaV14} from './matchup-guide-schema'
-import {compactGuideSchema,shortGuideSchemaRefs,guideSchemaStats,assertGuideSchemaBudget} from './guide-schema-encoding'
+import {compactGuideSchema,encodeResourceGuideSchema,guideSchemaStats,assertGuideSchemaBudget} from './guide-schema-encoding'
 import {guideScenarioSchemaV13,guidePatchSchemaV13,singleScenarioSchemaV13} from './matchup-guide-schema'
 import {guideScenarioSchemaV12,guidePatchSchemaV12,singleScenarioSchemaV12} from './matchup-guide-schema'
 import {causalInstructions,scopedConstructionPacket} from './guide-causal-contract'
@@ -373,10 +373,13 @@ export async function generateDeepGuide(options: {
 
     return {suppliedData,inputPacket}
   }
+  const encodeOutput=(native:object)=>{
+    if(resourceFirst)return encodeResourceGuideSchema(native,transportVersion)
+    return observed?compactGuideSchema(native):native
+  }
   const outputFor=(stage:string,schema:object,inputPacket:GuidePacket,alreadyBound=false)=>{
     const bound=bounded&&!alreadyBound?boundGuideSchema(schema,inputPacket,stage==='plan'?undefined:plannedOpponent):schema
-    const output=observed?compactGuideSchema(tabled&&!finite?scenarioOutputSchema(bound,contextual,completeAudit,directEvents):bound):bound
-    return resourceFirst?shortGuideSchemaRefs(output):output
+    return encodeOutput(observed&&tabled&&!finite?scenarioOutputSchema(bound,contextual,completeAudit,directEvents):bound)
   }
   const executionData=(stage:string,data:any)=>{
     if(!deltaRepair||!(stage.startsWith('repair-scenarios-delta')||stage.startsWith('repair-final-delta')))return data
@@ -418,8 +421,7 @@ export async function generateDeepGuide(options: {
     const boundSchema=bounded&&!protocol?boundGuideSchema(schema,inputPacket,stage==='plan'?undefined:plannedOpponent):schema
     const tableSchema=tabled&&!finite?scenarioOutputSchema(boundSchema,contextual,completeAudit,directEvents):boundSchema
     const tabledOutput=!!(tableSchema as any).properties?.scenarioEncoding
-    const compactSchema=observed?compactGuideSchema(tableSchema):tableSchema
-    const outputSchema=resourceFirst?shortGuideSchemaRefs(compactSchema):compactSchema
+    const outputSchema=encodeOutput(tableSchema)
     if(observed)work.archive.saveValue('guide-schema-encoding',guideHash([stage,outputSchema]),{stage,before:guideSchemaStats(boundSchema),after:assertGuideSchemaBudget(outputSchema),encoding:'lossless-$defs'})
     if(bounded)work.archive.saveValue('guide-output-schema',guideHash([prompt,outputSchema]),{stage,schema:outputSchema})
     if(tabledOutput)work.archive.saveValue('guide-native-output-schema',guideHash([stage,boundSchema]),{stage,schema:boundSchema})
@@ -451,7 +453,7 @@ export async function generateDeepGuide(options: {
       if(Buffer.byteLength(actualPrompt,'utf8')>500_000)throw new Error('Il contesto della riparazione supera il limite verificabile; nessuna prova viene troncata.')
       work.archive.saveValue('guide-prompt', guideHash(actualPrompt), { stage, prompt: actualPrompt, config })
       if(planned){
-        const metadataOnly: string[] = transportVersion===3 ? (wireData.packet?.sources??[]).filter((s:any)=>s.kind==='aggregate'&&s.contentOmitted===true&&s.content===undefined).map((s:any)=>s.id) : []
+        const metadataOnly: string[] = (transportVersion??0)>=3 ? (wireData.packet?.sources??[]).filter((s:any)=>s.kind==='aggregate'&&s.contentOmitted===true&&s.content===undefined).map((s:any)=>s.id) : []
         work.archive.saveValue('guide-input-scope',guideHash(actualPrompt),{stage,selectedOpponent:plannedOpponent??null,included:inputPacket.sources.filter(s=>!metadataOnly.includes(s.id)).map(s=>s.id),omitted:packet.sources.filter(s=>!inputPacket.sources.some(i=>i.id===s.id)).map(s=>s.id),...metadataOnly.length?{metadataOnly}:{},globalDependencyHash:packet.basis.dependencyHash})
       }
       // Identical prompts reuse immutable facts. A timeout changes the remaining

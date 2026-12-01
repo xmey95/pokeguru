@@ -7,19 +7,52 @@ import {DatabaseSync} from 'node:sqlite'
 import {writeFileSync} from 'node:fs'
 import {AiEvidenceArchive} from '../src/main/ai-evidence-archive'
 import {guideTransportData} from '../src/main/guide-audit-transport'
-import {guideTransportVersion} from '../src/main/guide-transport-selection'
+import {guideTransportVersion, type GuideTransportVersion} from '../src/main/guide-transport-selection'
 import {createGuideRequestPlanner, localGuideTokens, unpackGuideData, GUIDE_WIRE_INSTRUCTIONS} from '../src/main/guide-request-budget'
 import {GUIDE_WIRE_V2_INSTRUCTIONS} from '../src/main/guide-wire-data'
 import {GUIDE_WIRE_V3_INSTRUCTIONS, GUIDE_WIRE_V4_INSTRUCTIONS} from '../src/main/guide-wire-dense'
 import {prepareGuideSegmentBatch} from '../src/main/guide-segment-batch'
-import {compactGuideSchema, shortGuideSchemaRefs} from '../src/main/guide-schema-encoding'
+import {assertGuideSchemaBudget, encodeResourceGuideSchema} from '../src/main/guide-schema-encoding'
 import {guideHash} from '../src/main/matchup-guide-packet'
 
 const [file, jobId, output, ...options] = process.argv.slice(2)
 const compareV3 = options.includes('--v2-v3')
+const compareV4 = options.includes('--v3-v4')
+const allBatches = options.includes('--all-batches')
 const timePlanning = options.includes('--time-planning')
-const exactStage = options.find(s=>!s.startsWith('--'))
-if (!file || !jobId || !output || options.some(s=>s!==exactStage && s!=='--v2-v3' && s!=='--time-planning')) throw Error('Usage: guide-token-replay database jobId new-output.json [stage-to-replay-in-full] [--v2-v3] [--time-planning]')
+const stagesRequested = options.filter(s => !s.startsWith('--'))
+const [exactStage] = stagesRequested
+const flags = new Set(['--v2-v3','--v3-v4','--time-planning','--all-batches'])
+if (!file || !jobId || !output || stagesRequested.length > 1 || (allBatches && exactStage) ||
+    (compareV3 && compareV4) || options.some(s => s.startsWith('--') && !flags.has(s))) {
+  throw Error('Usage: guide-token-replay database jobId new-output.json [stage-to-replay-in-full | --all-batches] [--v2-v3 | --v3-v4] [--time-planning]')
+}
+
+// Compare the actual wire contract to the native batch, including property and
+// branch order. Only schema positions can be references. Data literals are opaque.
+function assertWireSchema(native: any, wire: any): void {
+  const {$defs, ...body} = wire
+  function compare(expected: any, actual: any): void {
+    if (actual.$ref) {
+      assert.deepEqual(Object.keys(actual), ['$ref'])
+      assert(actual.$ref.startsWith('#/$defs/'))
+      return compare(expected, $defs[actual.$ref.slice(8)])
+    }
+    assert.deepEqual(Object.keys(actual), Object.keys(expected))
+    for (const key of Object.keys(expected)) {
+      if (key === 'properties') {
+        assert.deepEqual(Object.keys(actual[key]), Object.keys(expected[key]))
+        for (const name of Object.keys(expected[key])) compare(expected[key][name], actual[key][name])
+      } else if (['anyOf','oneOf','allOf'].includes(key)) {
+        assert.equal(actual[key].length, expected[key].length)
+        expected[key].forEach((value: any, i: number) => compare(value, actual[key][i]))
+      } else if (['items','additionalProperties'].includes(key) && typeof expected[key] === 'object') {
+        compare(expected[key], actual[key])
+      } else assert.deepEqual(actual[key], expected[key])
+    }
+  }
+  compare(native, body)
+}
 const db = new DatabaseSync(file, {readOnly: true})
 const job = db.prepare('SELECT project_id,resource_id FROM ai_jobs WHERE id=?').get(jobId)
 db.close()
@@ -39,7 +72,7 @@ try {
   if(exactStage && !stages.has(exactStage)) throw Error('Stage absent from this archive')
   const selections = [...stages].flatMap(([stage, attempts]) => {
     attempts.sort((a,b) => a.visible-b.visible || a.key.localeCompare(b.key))
-    const chosen = exactStage ? (exactStage===stage?attempts:[]) : [attempts[Math.floor(attempts.length/2)]]
+    const chosen = allBatches ? attempts : exactStage ? (exactStage===stage?attempts:[]) : [attempts[Math.floor(attempts.length/2)]]
     return chosen.map(attempt => ({stage, attempts:attempts.length, ...attempt}))
   })
   const rows = [], excluded = []
@@ -51,7 +84,10 @@ try {
     const batch = prepareGuideSegmentBatch(requests.map((r:any) => ({...r, cacheValidation:{id:r.validationId}, reserveCalls:0})), {stage,reserveCalls:0}).request
     assert.deepEqual((batch.data as any).units.map((u:any)=>u.unitId),data.units.map((u:any)=>u.unitId))
     const rawSchema = batch.schema
-    const schema = shortGuideSchemaRefs(compactGuideSchema(rawSchema))
+    const encodeSchema = (v4: boolean) => encodeResourceGuideSchema(rawSchema, v4 ? 4 : 3)
+    const schema = encodeSchema(false)
+    const nextSchema = compareV4 ? encodeSchema(true) : schema
+    if (compareV4) assertWireSchema(rawSchema, nextSchema)
     const original = archive.value<any>('guide-prompt', hash).prompt
     assert.equal(guideHash(original), hash)
     const marker = '\n\nDATI CONGELATI:\n', offset = original.indexOf(marker)
@@ -61,15 +97,27 @@ try {
     const archived = guideTransportData(archivedVersion,stage,data,rawSchema)
     assert.equal(JSON.stringify(unpackGuideData(JSON.parse(original.slice(offset+marker.length)))), JSON.stringify(archived))
     const schemaTokens = localGuideTokens(JSON.stringify(schema))
-    assert.equal(localGuideTokens(original) + schemaTokens, visible)
+    assert.equal(localGuideTokens(original) + (archivedVersion === 4 ? localGuideTokens(JSON.stringify(encodeSchema(true))) : schemaTokens), visible)
+    if (compareV4) {
+      // Some old attempts predate strict-schema enforcement. Record a
+      // pre-existing rejection only when both transports reject it identically.
+      try { assertGuideSchemaBudget(schema) } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes('trasporto strict')) throw error
+        assert.throws(() => assertGuideSchemaBudget(nextSchema), {message: error.message})
+        excluded.push({stage,key,reason:'historical schema rejected by both strict validators'})
+        continue
+      }
+      assertGuideSchemaBudget(nextSchema)
+    }
     const budget = archive.value<any>('guide-token-plan',key)
-    // Both arms use identical cold calibration, original units, schema and reserve.
-    const baseline = guideTransportData(compareV3?2:1,stage,data,rawSchema)
-    const projected = guideTransportData(compareV3?3:2,stage,data,rawSchema)
-    const run = (input:unknown,version:1|2|3) => createGuideRequestPlanner(true,version)(stage,instructions,input,schema,[],budget.remainingCalls,budget.reservedCalls,budget.units,true,true,true,true)
-    const baseVersion = compareV3?2:1, nextVersion = compareV3?3:2
-    const before = run(baseline,baseVersion)
-    const after = run(projected,nextVersion)
+    // Both arms use identical cold calibration, original units and reserve.
+    const baseVersion = compareV4?3:compareV3?2:1, nextVersion = compareV4?4:compareV3?3:2
+    const baseline = guideTransportData(baseVersion,stage,data,rawSchema)
+    const projected = guideTransportData(nextVersion,stage,data,rawSchema)
+    if (compareV4) assert.deepEqual(baseline, projected)
+    const run = (input:unknown,version:GuideTransportVersion,wireSchema:object) => createGuideRequestPlanner(true,version)(stage,instructions,input,wireSchema,[],budget.remainingCalls,budget.reservedCalls,budget.units,true,true,true,true)
+    const before = run(baseline,baseVersion,schema)
+    const after = run(projected,nextVersion,nextSchema)
     let planningMs
     if(timePlanning){
       // Both arms have initialized the tokenizer. Alternate the first arm
@@ -78,7 +126,8 @@ try {
       const order: boolean[] = rows.length%2 ? [true,false,false,true] : [false,true,true,false]
       for (const next of order) {
         const start = performance.now()
-        const repeat = next ? run(projected,nextVersion) : run(baseline,baseVersion)
+        const wireSchema = compareV4 ? encodeSchema(next) : schema
+        const repeat = next ? run(projected,nextVersion,wireSchema) : run(baseline,baseVersion,wireSchema)
         planningMs[next?'after':'before'] += (performance.now()-start)/2
         assert.equal(repeat.prompt,next?after.prompt:before.prompt)
       }
@@ -103,8 +152,8 @@ try {
       assert.deepEqual(restored,baseline)
     }
     const pinpointed = (projected as any).units.filter((u:any)=>u.data.rejectedSourceQuantity).length
-    rows.push({stage,key,attempts,recordedVisible:visible,schemaTokens,before:before.budget.visibleTokens,after:after.budget.visibleTokens,change:after.budget.visibleTokens-before.budget.visibleTokens,pinpointed,...planningMs?{planningMs}:{}})
+    rows.push({stage,key,attempts,recordedVisible:visible,schemaTokens,...compareV4?{nextSchemaTokens:localGuideTokens(JSON.stringify(nextSchema))}:{},before:before.budget.visibleTokens,after:after.budget.visibleTokens,change:after.budget.visibleTokens-before.budget.visibleTokens,pinpointed,...planningMs?{planningMs}:{}})
   }
-  writeFileSync(output,JSON.stringify({jobId,comparison:compareV3?'v2-v3':'v1-v2',selection:exactStage?'all attempts in '+exactStage:'median visible tokens by stage, batch descriptors only',calibration:'cold for both arms',rows,excluded},null,2),{flag:'wx'})
+  writeFileSync(output,JSON.stringify({jobId,comparison:compareV4?'v3-v4':compareV3?'v2-v3':'v1-v2',selection:allBatches?'all attempts with batch descriptors':exactStage?'all attempts in '+exactStage:'median visible tokens by stage, batch descriptors only',calibration:'cold for both arms',rows,excluded},null,2),{flag:'wx'})
   console.log(JSON.stringify({jobId,rows:rows.length,excluded:excluded.length}))
 } finally { archive.close() }

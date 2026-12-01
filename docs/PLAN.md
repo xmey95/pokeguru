@@ -117,6 +117,8 @@ L’istruzione «non imporre tetti, arriviamo ad una guida definitiva, poi ottim
 
 ## Ripresa
 
+- **APP-266, 1° dicembre 2026.** Il trasporto v4 riduce i token dello schema dell’8,05%. Su 594 richieste storiche l’input visibile complessivo scende di 244.406 token (0,89%) rispetto ad APP-265. Il confronto include l’equivalenza con gli schemi nativi e la riapertura dei job precedenti. APP-264 conserva la misura del consumo effettivo sulla prossima guida ordinaria. [Prove ed esclusioni](pilots/APP-259/TOKEN-COST-APP-266.md).
+
 - **APP-265, 1° dicembre 2026.** La nuova versione riduce ulteriormente l’input visibile rispetto ad APP-263. Sui 130 controlli quantitativi risparmia il 21,70%, sulle 32 riparazioni della posizione il 42,95% e nel campione trasversale di 54 richieste il 3,14%. I tre archivi originali sono stati riletti senza nuove chiamate AI. APP-264 conserva la verifica end-to-end al prossimo uso ordinario. [Confronti e riproduzione](pilots/APP-259/TOKEN-COST-APP-265.md).
 
 - **1° dicembre 2026.** La nuova versione del trasporto riduce l’input visibile del 7,73% nel campione per fase e del 16,74% sui 130 audit quantitativi dei tre archivi. Typecheck, build e 225 test mirati passati. I job già avviati mantengono il proprio trasporto. La prossima guida ordinaria darà la prima misura end-to-end del nuovo percorso. APP-264 conserva la verifica del ciclo locale a freddo già negativa in APP-262. [Misure APP-263](pilots/APP-259/TOKEN-COST-APP-263.md).

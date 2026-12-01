@@ -1,3 +1,4 @@
+import type {GuideTransportVersion} from './guide-transport-selection'
 import {auditSourceQuantities, missingAuditQuoteValue} from './guide-audit-source-quantities'
 import {guideHash,type GuidePacket} from './matchup-guide-packet'
 
@@ -65,7 +66,7 @@ function physicalEvidence(packet: GuidePacket) {
   return changed ? {...packet, sources} : packet
 }
 
-export function guideTransportData(version: 1|2|3|undefined, stage: string, data: any, schema: object): any {
+export function guideTransportData(version: GuideTransportVersion|undefined, stage: string, data: any, schema: object): any {
   if (version === undefined || version === 1) return data
   const projected: any = auditTransportData(stage,data,schema)
   if (version === 2) return projected

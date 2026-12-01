@@ -4,7 +4,8 @@ import {guideHash,type GuidePacket} from './matchup-guide-packet'
 import type {AiRunConfig} from '../shared/ai'
 
 const role='guide-transport-selection-v1'
-const workflowVersions={'minimum-visible-v1':1,'minimum-visible-v2':2,'minimum-visible-v3':3} as const
+const workflowVersions={'minimum-visible-v1':1,'minimum-visible-v2':2,'minimum-visible-v3':3,'minimum-visible-v4':4} as const
+export type GuideTransportVersion = typeof workflowVersions[keyof typeof workflowVersions]
 export type GuideTransportMarker=keyof typeof workflowVersions
 export function workflowTransportVersion(marker:unknown){
  return typeof marker==='string' && Object.hasOwn(workflowVersions,marker) ? workflowVersions[marker as GuideTransportMarker] : undefined
@@ -15,13 +16,13 @@ type Archive=Pick<AiEvidenceArchive,'id'|'projectId'|'values'|'saveValue'>
 export function hasMinimumGuideTransport(archive:Pick<Archive,'id'|'projectId'|'values'>):boolean{
  return guideTransportVersion(archive) !== undefined
 }
-export function guideTransportVersion(archive:Pick<Archive,'id'|'projectId'|'values'>):1|2|3|undefined{
+export function guideTransportVersion(archive:Pick<Archive,'id'|'projectId'|'values'>):GuideTransportVersion|undefined{
  const rows=[...archive.values<any>(role)];if(!rows.length)return undefined
  const authority=guideUntilValidAuthority(archive),policy=rows[0].value
- if(rows.length!==1||rows[0].key!=='policy'||!authority||!policy||Object.keys(policy).length!==7||![1,2,3].includes(policy.version)||policy.selection!=='minimum-visible'||policy.jobId!==archive.id||policy.projectId!==archive.projectId||policy.packetHash!==authority.packetHash||policy.configHash!==authority.configHash||policy.authorityHash!==guideHash(authority))throw Error('Politica di trasporto della guida alterata o estranea.')
+ if(rows.length!==1||rows[0].key!=='policy'||!authority||!policy||Object.keys(policy).length!==7||!Object.values(workflowVersions).includes(policy.version)||policy.selection!=='minimum-visible'||policy.jobId!==archive.id||policy.projectId!==archive.projectId||policy.packetHash!==authority.packetHash||policy.configHash!==authority.configHash||policy.authorityHash!==guideHash(authority))throw Error('Politica di trasporto della guida alterata o estranea.')
  return policy.version
 }
-export function pinMinimumGuideTransport(archive:Archive,packet:GuidePacket,config:AiRunConfig,version:1|2|3=1):void{
+export function pinMinimumGuideTransport(archive:Archive,packet:GuidePacket,config:AiRunConfig,version:GuideTransportVersion=1):void{
  const authority=guideUntilValidAuthority(archive)
  if(!authority||authority.packetHash!==guideHash(packet)||authority.configHash!==guideHash(config))throw Error('Trasporto compatto privo di autorità sulle fonti e sul modello.')
  const existing = guideTransportVersion(archive)

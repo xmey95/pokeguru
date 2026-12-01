@@ -2912,3 +2912,8 @@ Accettazione: distinzione tra saldo della singola stampa e somma completa della 
 
 - **Done** il 1° dicembre 2026 per R-07/R-10/R-13/R-14. Su richiesta dell’utente, il nuovo trasporto invia i soli metadati degli aggregati in due fasi fisiche e condivide prefissi e suffissi testuali quando si ottiene un prompt più piccolo.
 - **Verifica.** Rispetto ad APP-263, input visibile −3,14% su 54 mediane per fase, −21,70% sui 130 audit quantitativi e −42,95% sulle 32 riparazioni della posizione. Dati riespansi e riconciliati con gli originali, typecheck e build riusciti, 247 test in 26 file superati in un unico giro. I job v1 e v2 mantengono le proprie richieste alla riapertura. Il consumo conteggiato dal provider sul prossimo uso ordinario resta in APP-264. [Rapporto e riproduzione](pilots/APP-259/TOKEN-COST-APP-265.md).
+
+## APP-266 — Ridurre i riferimenti superflui nello schema delle guide
+
+- **Done** il 1° dicembre 2026 per R-07/R-10/R-13/R-14. I nuovi job riducono i riferimenti superflui nello schema di risposta e condividono i limiti ripetuti quando il conteggio completo migliora. Su 594 richieste di tre archivi, input visibile −0,89% (244.406 token) e schema −8,05% rispetto ad APP-265.
+- **Verifica.** Confronto con ciascuno schema nativo, riapertura di job v1–v3, test del flusso applicativo con provider sintetico, typecheck e build riusciti. APP-264 conserva la misura della fatturazione e dei retry sul prossimo uso ordinario. [Risultati, esclusioni e riproduzione](pilots/APP-259/TOKEN-COST-APP-266.md).

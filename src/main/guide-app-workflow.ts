@@ -10,7 +10,7 @@ import {pinMinimumGuideTransport,workflowTransportVersion} from './guide-transpo
 /** Only the host's explicit Matchup action creates this marker. Existing
  * workflows keep their original object when reopened by AiAnalysisWork. */
 export function appGuideWorkflowInput(kind:AiJobKind,args:unknown[],networkReady:boolean):AiWorkflowInput{
- return {kind,args,...kind.startsWith('matchup-')?{guideVersion:1 as const,...networkReady?{guideConvergence:'until-valid' as const,guideTransport:'minimum-visible-v3' as const}:{}}:{}}
+ return {kind,args,...kind.startsWith('matchup-')?{guideVersion:1 as const,...networkReady?{guideConvergence:'until-valid' as const,guideTransport:'minimum-visible-v4' as const}:{}}:{}}
 }
 
 export function authorizeAppGuideWorkflow(work:AiAnalysisWork,job:Pick<AiJob,'id'|'kind'|'projectId'|'createdAt'>,packet:GuidePacket,config:AiRunConfig):void{
