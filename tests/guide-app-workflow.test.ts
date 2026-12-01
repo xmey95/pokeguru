@@ -49,6 +49,20 @@ it('runs the app workflow through three automatic repairs, approval, persistence
   const request='Synthetic application action; not a live OpenAI integration test.'
   const guide=await generateDeepGuide({packet:f.options.packet,config,work,request,runner:async(prompt,_config,schema)=>f.rawResponse(/FASE: ([^\n]+)/.exec(prompt)![1],unpackGuideData(JSON.parse(prompt.split('\n\nDATI CONGELATI:\n')[1])),schema)})
   assertGuideSegmentApproval(guide,work.archive);expect(readGuideDelivery(work.archive).maximumCalls).toBe(GUIDE_UNLIMITED_CAPACITY)
+  const audits=[...work.archive.values<any>('guide-attempt-start')].filter(row=>row.value.stage==='review-premise-audit-language')
+  expect(audits.length).toBeGreaterThan(0)
+  for(const {value} of audits){
+   const logical=work.archive.value<any>('guide-call-data',value.inputHash)!.data
+   const prompt=work.archive.value<any>('guide-prompt',value.inputHash)!.prompt
+   const sent=unpackGuideData(JSON.parse(prompt.split('\n\nDATI CONGELATI:\n')[1]))
+   expect(sent.packet).toEqual(logical.packet)
+   expect(sent.units.map((unit:any)=>unit.unitId)).toEqual(logical.units.map((unit:any)=>unit.unitId))
+   for(const [i,unit] of logical.units.entries()){
+    expect(unit.data.reviewSchema).toBeDefined()
+    expect(sent.units[i].data.reviewSchema).toBeUndefined()
+    expect(sent.units[i].data.targets).toEqual(unit.data.targets)
+   }
+  }
   f.projects.saveMatchupReport(deepGuideReport({...guide.basis,jobId:f.job.id,generatedAt:new Date().toISOString(),sampleDeckUrl:null},guide))
   const calls=f.calls,workflow=readAiWorkflow(dir,f.jobs,f.job.id);work.close();work=new AiAnalysisWork(dir,f.jobs,f.job.id,new AbortController().signal)
   authorizeAppGuideWorkflow(work,f.job,f.options.packet,config)

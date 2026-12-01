@@ -115,14 +115,14 @@ class GuideMeasurementCache{
     this.values.set(key,value);this.bytes+=bytes
   }
 }
-export function planGuideRequest(...args:GuidePlanArguments){return planGuideRequestWithCache(undefined,false,...args)}
+export function planGuideRequest(...args:GuidePlanArguments){return planGuideRequestWithCache(undefined,false,false,...args)}
 /** A new planner is scoped to one generation/reopen, never shared across jobs.
  * Every invocation still evaluates all candidate encodings and current limits. */
-export function createGuideRequestPlanner(requestOverhead=false){
+export function createGuideRequestPlanner(requestOverhead=false, pruneFittingDictionary=false){
   const cache=new GuideMeasurementCache()
-  return (...args:GuidePlanArguments)=>planGuideRequestWithCache(cache,requestOverhead,...args)
+  return (...args:GuidePlanArguments)=>planGuideRequestWithCache(cache,requestOverhead,pruneFittingDictionary,...args)
 }
-function planGuideRequestWithCache(cache:GuideMeasurementCache|undefined,requestOverhead:boolean,stage:string,instructions:string,data:unknown,schema:object,samples:GuideBudgetSample[],remainingCalls:number,reservedCalls:number,units=1,preferTarget=false,wireV2=false,optimizedSharing=false,dense=false){
+function planGuideRequestWithCache(cache:GuideMeasurementCache|undefined,requestOverhead:boolean,pruneFittingDictionary:boolean,stage:string,instructions:string,data:unknown,schema:object,samples:GuideBudgetSample[],remainingCalls:number,reservedCalls:number,units=1,preferTarget=false,wireV2=false,optimizedSharing=false,dense=false){
   const {family,reservedOutput,estimatedResponseCharacters}=guideRequestOutputReservation(stage,samples,units)
   const measured=(s:GuideBudgetSample)=>s.requestReconciled===true&&Number.isSafeInteger(s.requestInputTokens)&&s.requestInputTokens!>0&&s.requestInputTokens!<=s.inputTokens
   const calibrationFactor=Math.max(1.12,...samples.filter(s=>s.visibleTokens>0&&s.inputTokens>0).map(s=>(measured(s)?s.requestInputTokens!:s.inputTokens)/s.visibleTokens*1.1))
@@ -169,6 +169,10 @@ function planGuideRequestWithCache(cache:GuideMeasurementCache|undefined,request
     return {...plan,budget:{...plan.budget,estimatedInput,fits,fitsTarget:fits&&estimatedInput<=GUIDE_BUDGET_POLICY.inputTarget,calibrationFactor:model.visibleFactor,calibration:{...calibration!,factor:model.visibleFactor,...model,legacyRatioFactor:calibrationFactor}}}
   }
   const best=choose()
+  if (pruneFittingDictionary && best.budget.fits && (best.budget.encoding === 'shared-v3' || best.budget.encoding === 'shared-v4')) {
+    const pruned = evaluate(() => pruneGuideDataDictionary(best.data), best.budget.encoding, 'pruned-' + hash(best.prompt))
+    if (pruned.budget.fits && pruned.budget.visibleTokens < best.budget.visibleTokens) return pruned
+  }
   // Preserve every previously admissible request/cache identity. A reference
   // permutation can only help a size stop; it cannot renew calls or output.
   if(!best.budget.fits&&dense&&remainingCalls>=reservedCalls+1&&estimatedResponseCharacters<=GUIDE_BUDGET_POLICY.responseCharacters){

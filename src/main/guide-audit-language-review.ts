@@ -7,7 +7,7 @@ import {runFiniteUnit,type FiniteUnitRef} from './guide-finite-unit'
 import {readAcceptedGuideTransport,validateGuideTransportOutcome} from './guide-transport-evidence'
 import {guideSegmentUnitIdentity} from './guide-segment-batch'
 import {assertFiniteTransportHistory,prepareFiniteRequest,type FiniteTransportReadView} from './guide-finite-runtime'
-import {auditSourceQuantities} from './guide-audit-source-quantities'
+import {auditSourceQuantities, missingAuditQuoteValue} from './guide-audit-source-quantities'
 import {auditCalculationSchema,readAuditCalculation} from './guide-audit-calculation'
 import {hasGuideSourceQuote} from './guide-source-quote'
 import {guideGameRuleSources,isGuideGameRuleSource} from './guide-game-rule-sources'
@@ -91,7 +91,7 @@ function readReview(data:any,raw:any,version:1|2|3|4=1){
      const s=packet.sources.find((s:any)=>s.id===a.source?.id)
      if(!s||!['card','rules'].includes(s.kind)||!(version>=4?hasGuideSourceQuote(s.content,a.source.quote):a.source.quote.trim()&&s.content.includes(a.source.quote)))throw Error('Audit semantico: citazione originale mancante.')
      const values=version===1?auditLanguageSpans(a.source.quote).map(s=>s.value):auditSourceQuantities(a.source.quote)
-     if(a.declaredCount!==null&&!values.includes(a.declaredCount))throw Error('Audit semantico: valore assente dalla citazione.')
+     if(a.declaredCount!==null&&!values.includes(a.declaredCount))throw Error(missingAuditQuoteValue)
     }else if(version>=3&&a.kind==='calculation'){
      actual=readAuditCalculation(a.calculation,{...data,packet},t.allowedWindows,version>=4)
     }else if(a.kind==='name'){

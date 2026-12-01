@@ -18,7 +18,7 @@ import { prepareEvidenceManifest, prepareSummaryManifest, readEvidenceBatch, rea
 import { eventAnalysisContext, eventPlanMetrics, prepareEventAnalysisInventory } from './ai-event-analysis'
 import { DECISION_POLICY } from './ai-decision-events'
 
-export interface AiWorkflowInput { schemaVersion?: 1 | 2 | 3 | 4 | 5; guideVersion?: 1; guideConvergence?:'until-valid'; guideTransport?:'minimum-visible-v1'; kind: AiJobKind; args: unknown[] }
+export interface AiWorkflowInput { schemaVersion?: 1 | 2 | 3 | 4 | 5; guideVersion?: 1; guideConvergence?:'until-valid'; guideTransport?:'minimum-visible-v1'|'minimum-visible-v2'; kind: AiJobKind; args: unknown[] }
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 
 function save(path: string, value: unknown): void {
@@ -39,7 +39,7 @@ export function readAiWorkflow(directory: string, jobs?: AiJobStore, id?: string
   if (!['thread-ask', 'matchup-generate', 'matchup-revise', 'matchup-continue'].includes(input.kind) ||
     !Array.isArray(input.args) || ![undefined, 1, 2, 3, 4, 5].includes(input.schemaVersion) || ![undefined, 1].includes(input.guideVersion) ||
     input.guideConvergence!==undefined&&(input.guideConvergence!=='until-valid'||input.schemaVersion!==2||input.guideVersion!==1||!input.kind.startsWith('matchup-')) ||
-    input.guideTransport!==undefined&&(input.guideTransport!=='minimum-visible-v1'||input.guideConvergence!=='until-valid')) throw new Error('Contesto di ripresa non valido.')
+    input.guideTransport!==undefined&&(!['minimum-visible-v1','minimum-visible-v2'].includes(input.guideTransport)||input.guideConvergence!=='until-valid')) throw new Error('Contesto di ripresa non valido.')
   return input
 }
 

@@ -1,7 +1,8 @@
 import {cachedReviewPartition} from './guide-review-cache'
 import {constructFiniteGuideContent} from './guide-finite-generation'
 import {guideUntilValidAuthority,GUIDE_UNLIMITED_CAPACITY} from './guide-run-policy'
-import {hasMinimumGuideTransport} from './guide-transport-selection'
+import {auditTransportData} from './guide-audit-transport'
+import {guideTransportVersion} from './guide-transport-selection'
 import {constructFiniteGuideSetup} from './guide-finite-setup'
 import {guideSegmentNativeSchema} from './guide-segments'
 import {readGuideFiniteOriginals} from './guide-finite-originals'
@@ -220,7 +221,8 @@ export async function generateDeepGuide(options: {
   work.check()
   const delivery=isGuideDelivery(options.packet.basis)
   const untilValid=!!guideUntilValidAuthority(work.archive)
-  const minimumVisibleTransport=hasMinimumGuideTransport(work.archive)
+  const transportVersion=guideTransportVersion(work.archive)
+  const minimumVisibleTransport=transportVersion!==undefined
   if(options.packet.basis.promptVersion==='matchup-guide-28'&&!options.runner){
     if(!delivery)throw new Error('Il protocollo per segmenti v28 è in integrazione locale e non è ancora abilitato alla generazione reale.')
     if(!GUIDE_DELIVERY_NETWORK_READY)throw new Error('Il nuovo percorso resta bloccato dai gate offline o di ammissione alla prova reale: nessuna chiamata reale avviata.')
@@ -388,10 +390,11 @@ export async function generateDeepGuide(options: {
     const constraints=failedPath&&caseId?nativeRepairConstraint(boundGuideSchema(singleNativeSchema(caseId),data.packet,plannedOpponent),failedPath[1]):[]
     return {...data,nativeSchemaFeedback:failedPath?{caseId,path:failedPath[1],constraints}:null,...previous?{previousNativeRepairFailure:previous}:{}}
   }
-  const planGuideRequest=createGuideRequestPlanner(untilValid)
+  const planGuideRequest=createGuideRequestPlanner(untilValid,transportVersion===2)
+  const forTransport=(stage:string,data:unknown,schema:object)=>transportVersion===2?auditTransportData(stage,data,schema):data
   const estimate=(stage:string,task:string,data:unknown,schema:object,reserve:number,units=1,instructionOverride?:string)=>{
     const {suppliedData,inputPacket}=prepareData(stage,data)
-    const result=planGuideRequest(stage,(instructionOverride??stageInstructions(stage))+'\n\nFASE: '+stage+'\n'+task,executionData(stage,suppliedData),outputFor(stage,schema,inputPacket,instructionOverride!==undefined),samples,attemptLimit-attempts.length,reserve,units,minimumVisibleTransport,compact,executionBudget,deltaRepair)
+    const result=planGuideRequest(stage,(instructionOverride??stageInstructions(stage))+'\n\nFASE: '+stage+'\n'+task,forTransport(stage,executionData(stage,suppliedData),schema),outputFor(stage,schema,inputPacket,instructionOverride!==undefined),samples,attemptLimit-attempts.length,reserve,units,minimumVisibleTransport,compact,executionBudget,deltaRepair)
     lastBudget=result.budget;return result
   }
   const call = async <T>(stage: string, task: string, data: unknown, schema: object, read: (raw: unknown) => T,reserveCalls=0,units=1,singleAttempt=false,firstStructuralFailure=false,protocol?:Pick<GuideSegmentRequest<T>,'instructions'|'cacheValidation'|'role'|'deliveryFollowupKeys'|'deliveryRepairReserve'>): Promise<T> => {
@@ -421,7 +424,7 @@ export async function generateDeepGuide(options: {
     if(bounded)work.archive.saveValue('guide-output-schema',guideHash([prompt,outputSchema]),{stage,schema:outputSchema})
     if(tabledOutput)work.archive.saveValue('guide-native-output-schema',guideHash([stage,boundSchema]),{stage,schema:boundSchema})
     if(untilValid&&protocol&&!tabledOutput&&!work.cachedCall(stage==='plan'?'planning':'analysis',prompt,config,protocol.cacheValidation)){
-      const recoveryPrompt=()=>adaptive?planGuideRequest(stage,requestInstructions+'\n\nFASE: '+stage+'\n'+task,executionData(stage,suppliedData),outputSchema,samples,attemptLimit-attempts.length,reserveCalls,units,minimumVisibleTransport,compact,executionBudget,deltaRepair).prompt:prompt
+      const recoveryPrompt=()=>adaptive?planGuideRequest(stage,requestInstructions+'\n\nFASE: '+stage+'\n'+task,forTransport(stage,executionData(stage,suppliedData),schema),outputSchema,samples,attemptLimit-attempts.length,reserveCalls,units,minimumVisibleTransport,compact,executionBudget,deltaRepair).prompt:prompt
       work.restoreGuideRawCall(stage==='plan'?'planning':'analysis',prompt,config,outputSchema,raw=>{assertNativeScenarioSchema(raw,boundSchema);return read(raw)},protocol.cacheValidation,recoveryPrompt)
     }
     return work.run(stage === 'plan' ? 'planning' : 'analysis', prompt, config, async (reportUsage) => {
@@ -440,7 +443,7 @@ export async function generateDeepGuide(options: {
         });return matching.slice(-1)
       }):[]
       const actualData=executionData(stage,{...suppliedData as object,...invalid?{previousInvalid:{message:invalid.value.message,raw:priorInvalid?.raw??null}}:{},...rejectedCache?{previousIncompleteRepair:{message:rejectedCache.message,cachedResultHash:rejectedCache.valueHash},previousUnresolvedReviews:unresolvedScenarioReviews(compactTurnDraft(draft),packet.basis.dependencyHash,config,repairHistory)}:{},...timeouts.length?{previousTimeouts:timeouts}:{}})
-      const planned=adaptive?planGuideRequest(stage,requestInstructions+'\n\nFASE: '+stage+'\n'+task,actualData,outputSchema,samples,attemptLimit-attempts.length,reserveCalls,units,minimumVisibleTransport,compact,executionBudget,deltaRepair):null
+      const planned=adaptive?planGuideRequest(stage,requestInstructions+'\n\nFASE: '+stage+'\n'+task,forTransport(stage,actualData,schema),outputSchema,samples,attemptLimit-attempts.length,reserveCalls,units,minimumVisibleTransport,compact,executionBudget,deltaRepair):null
       if(planned){lastBudget=planned.budget;const budget=guideBudgetSnapshot(planned.budget),complete=delivery?preflightGuideDelivery(work.archive,stage,[{stage,data:actualData,deliveryFollowupKeys:protocol?.deliveryFollowupKeys,deliveryRepairReserve:protocol?.deliveryRepairReserve}],budget):budget;work.budget(complete);work.archive.saveValue('guide-token-candidate',guideHash(planned.budget),planned.budget);assertGuideRequestFits(planned);work.archive.saveValue('guide-token-plan',String(attempts.length+1).padStart(3,'0'),planned.budget)}
       const actualPrompt=planned?.prompt??legacyActualPrompt
       work.promptBytes(Buffer.byteLength(actualPrompt,'utf8'))

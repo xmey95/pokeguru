@@ -2897,8 +2897,13 @@ Accettazione: distinzione tra saldo della singola stampa e somma completa della 
 - **Verifiche:** 322 passati, 1 fallito, 0 esclusi, 35 file come ultimo esito per file, non un unico giro verde (318 pass/1 timeout parallelo, file del flusso ripetuto da solo a limite invariato); typecheck/build/profiler e tre approvazioni reali riletti, 1062 file originali intatti. Prompt/schema/budget ed evidenze identici; zero nuove AI. Esperimento schema escluso per RSS, negativi conservati.
 - **Limite aperto:** ciclo sintetico 81.236 s/2.343 s/887.680 MiB; gate 60 s/10 s/768 MiB negativo nel giro finale, conservato e non promosso a pass. Base invariata negativa a 98,624 s. Nessuna soglia modificata o test fallito nascosto: Done riguarda il primo miglioramento comparativo autorizzato, non la garanzia di tempo assoluto. APP-263 conserva il seguito. [Rapporto completo](pilots/APP-259/OPTIMIZATION-APP-262.md), manifest locale `.verify/app262-guide-performance/qualification.json`.
 
-## APP-263 — Ridurre e misurare il costo a freddo delle guide
+## APP-263 — Misurare e ridurre i token di input delle guide
 
-- **Stato:** Backlog. Requisiti R-07/R-10/R-11/R-13/R-14.
-- **Evidenza:** APP-262 misura un miglioramento del recupero; il budget locale del ciclo completo fallisce anche sulla base nell’ambiente attuale. Isolare il successivo costo con confronto controllato, mantenendo 60 s/10 s/768 MiB come riferimento osservabile e conservando ogni negativo.
-- **Contabilità:** distinguere con confini espliciti le esecuzioni nuove dalle riprese; misurare consumi effettivi e riparazioni su una nuova guida soltanto quando necessaria. Nessuna rigenerazione delle tre approvate, nessun vecchio tetto numerico reintrodotto o nuova richiesta di autorizzazione per azioni già autorizzate. Scope sperimentale da precisare; questo stato non autorizza da solo il seguito.
+- **Done** il 1° dicembre 2026 per R-07/R-10/R-11/R-13/R-14. L’utente ha richiesto la diagnosi e la correzione dei consumi di token. La verifica del tempo e della memoria del ciclo a freddo prosegue in APP-264.
+- **Evidenza.** Su tre archivi, 37.519.018 token di input registrati, 583 invii e quattro ripetizioni esatte del prompt. 103 batch contengono almeno un retry. Il planner ora elimina le voci di dizionario superflue anche sotto budget. Il critico quantitativo riceve una sola copia dello schema, i dati pertinenti e un feedback specifico per le citazioni respinte.
+- **Verifica.** Input visibile −7,73% su 54 richieste campionate per fase e −16,74% sui 130 audit quantitativi completi. Typecheck, build e 225 test mirati superati. Archivi e guide approvati verificati tramite SHA-256. Consumo end-to-end da osservare sulla prossima guida richiesta. [Diagnosi, dati e riproduzione](pilots/APP-259/TOKEN-COST-APP-263.md).
+
+## APP-264 — Verificare il costo end-to-end della prossima guida e il ciclo locale a freddo
+
+- **Backlog** per R-07/R-10/R-11/R-13/R-14. Eredita da APP-263 la verifica del ciclo sintetico a freddo e della ripresa, con riferimento 60 s/10 s/768 MiB. L’ultimo esito negativo è registrato in APP-262.
+- Al primo nuovo uso ordinario distinguere generazione, riprese e riparazioni, uso registrato per fase, input in cache, usage mancanti ed esito qualitativo. Conservare le tre guide già approvate. Il beneficio dovuto a eventuali chiamate evitate richiede misure reali.
