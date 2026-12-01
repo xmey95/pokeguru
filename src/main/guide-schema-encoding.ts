@@ -60,7 +60,7 @@ function shortGuideSchemaRefsUncached(schema:object):object{
 
 export function encodeResourceGuideSchema(native: object, version: GuideTransportVersion | undefined): object {
   const shortened = shortGuideSchemaRefs(compactGuideSchema(native))
-  return version === 4 && !Object.hasOwn(native, '$defs') ? minimizeGuideSchemaRefs(shortened) : shortened
+  return (version ?? 0) >= 4 && !Object.hasOwn(native, '$defs') ? minimizeGuideSchemaRefs(shortened) : shortened
 }
 
 const schemaStringLimit = 120000

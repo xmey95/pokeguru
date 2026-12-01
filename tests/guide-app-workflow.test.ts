@@ -58,6 +58,7 @@ it('runs the app workflow through three automatic repairs, approval, persistence
   for(const {value} of audits){
    const logical=work.archive.value<any>('guide-call-data',value.inputHash)!.data
    const prompt=work.archive.value<any>('guide-prompt',value.inputHash)!.prompt
+   expect(prompt).toContain('Per ogni spanId individua prima cosa afferma la frase')
    const sent=unpackGuideData(JSON.parse(prompt.split('\n\nDATI CONGELATI:\n')[1]))
    const {content,...metadata}=aggregate
    const expectedSources=logical.packet.sources.map((s:any)=>s.id===aggregate.id?{...metadata,contentOmitted:true}:s)
@@ -68,6 +69,7 @@ it('runs the app workflow through three automatic repairs, approval, persistence
    expect(scope.included).not.toContain(aggregate.id)
    expect(sent.units.map((unit:any)=>unit.unitId)).toEqual(logical.units.map((unit:any)=>unit.unitId))
    for(const [i,unit] of logical.units.entries()){
+    expect(sent.units[i].task).toContain('Conserva reviewedHash')
     expect(unit.data.reviewSchema).toBeDefined()
     expect(sent.units[i].data.reviewSchema).toBeUndefined()
     expect(sent.units[i].data.targets).toEqual(unit.data.targets)

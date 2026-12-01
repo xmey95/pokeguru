@@ -97,7 +97,7 @@ try {
     const archived = guideTransportData(archivedVersion,stage,data,rawSchema)
     assert.equal(JSON.stringify(unpackGuideData(JSON.parse(original.slice(offset+marker.length)))), JSON.stringify(archived))
     const schemaTokens = localGuideTokens(JSON.stringify(schema))
-    assert.equal(localGuideTokens(original) + (archivedVersion === 4 ? localGuideTokens(JSON.stringify(encodeSchema(true))) : schemaTokens), visible)
+    assert.equal(localGuideTokens(original) + ((archivedVersion ?? 0) >= 4 ? localGuideTokens(JSON.stringify(encodeSchema(true))) : schemaTokens), visible)
     if (compareV4) {
       // Some old attempts predate strict-schema enforcement. Record a
       // pre-existing rejection only when both transports reject it identically.

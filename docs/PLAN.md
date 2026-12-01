@@ -117,6 +117,8 @@ L’istruzione «non imporre tetti, arriviamo ad una guida definitiva, poi ottim
 
 ## Ripresa
 
+- **APP-267, 1° dicembre 2026.** I nuovi prompt chiedono di verificare le quantità alla prima stesura e di risolvere i KO prima di usare la posizione successiva. Il riferimento storico del critico quantitativo è di 10 risposte invalide e 7 revisioni motivate su 99 prime risposte. Alla prossima guida APP-264 userà questi due indicatori separati. [Prove e riproduzione](pilots/APP-259/FIRST-PASS-APP-267.md).
+
 - **APP-266, 1° dicembre 2026.** Il trasporto v4 riduce i token dello schema dell’8,05%. Su 594 richieste storiche l’input visibile complessivo scende di 244.406 token (0,89%) rispetto ad APP-265. Il confronto include l’equivalenza con gli schemi nativi e la riapertura dei job precedenti. APP-264 conserva la misura del consumo effettivo sulla prossima guida ordinaria. [Prove ed esclusioni](pilots/APP-259/TOKEN-COST-APP-266.md).
 
 - **APP-265, 1° dicembre 2026.** La nuova versione riduce ulteriormente l’input visibile rispetto ad APP-263. Sui 130 controlli quantitativi risparmia il 21,70%, sulle 32 riparazioni della posizione il 42,95% e nel campione trasversale di 54 richieste il 3,14%. I tre archivi originali sono stati riletti senza nuove chiamate AI. APP-264 conserva la verifica end-to-end al prossimo uso ordinario. [Confronti e riproduzione](pilots/APP-259/TOKEN-COST-APP-265.md).

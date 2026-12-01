@@ -516,7 +516,7 @@ export async function generateDeepGuide(options: {
     const pinned=work.archive.value<NativeScopeRecord>('guide-segment-native-scope-v1','native')
     const evidenceAnchor=structuredClone(pinned?.anchor??packet),opponentId=pinned?.opponentId??plannedOpponent
     if(pinned&&guideHash(evidenceAnchor)!==guideHash(work.archive.value<GuidePacket>('input','guide-expanded-packet')??options.packet))throw new Error('Scope nativo diverso dal packet originale congelato.')
-    const runtime:GuideConstructionRuntime={scope:{projectId:evidenceAnchor.basis.projectId,jobId:work.id,dependencyHash:evidenceAnchor.basis.dependencyHash,configHash:guideHash({config,protocol:'segments-v28-1'})},packet:scopedConstructionPacket(evidenceAnchor,opponentId),evidencePacket:evidenceAnchor,evidenceAnchor,archive:work.archive,
+    const runtime:GuideConstructionRuntime={transportVersion,scope:{projectId:evidenceAnchor.basis.projectId,jobId:work.id,dependencyHash:evidenceAnchor.basis.dependencyHash,configHash:guideHash({config,protocol:'segments-v28-1'})},packet:scopedConstructionPacket(evidenceAnchor,opponentId),evidencePacket:evidenceAnchor,evidenceAnchor,archive:work.archive,
       call:<T>(request:GuideSegmentRequest<T>)=>call(request.stage,request.task,request.data,request.schema,request.read,request.reserveCalls,request.units??1,false,false,request),
       estimate:(request:GuideSegmentRequest<any>)=>estimate(request.stage,request.task,request.data,request.schema,request.reserveCalls,request.units??1,request.instructions).budget,
       outputFits:(stage,units)=>guideRequestOutputFits(stage,samples,units),

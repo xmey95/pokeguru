@@ -16,8 +16,10 @@ it('keeps lethal annotations rejected, then authenticates an explicit physical-r
  const f=fixture();try{
   const native=structuredClone(f.setups[0]);native.positionAnnotations[0].damage=1000
   const original=structuredClone(native);let calls=0
-  const options=finiteGuideRuntime({...f.options,call:async request=>{
+  const options=finiteGuideRuntime({...f.options,transportVersion:5,call:async request=>{
    calls++;return request.read({units:(request.data as any).units.map((u:any)=>{
+    expect(u.task).toContain('strettamente inferiori')
+    expect(u.task).toContain('positions=null')
     const d=u.data,positions=Object.fromEntries(d.candidates.map((c:any)=>[c.id,{damage:1000,condition:null,hpAdjustment:{amount:0,sourceIds:[]}}]))
     return {unitId:u.unitId,response:{caseId:d.caseId,sourceHash:d.sourceHash,candidatesHash:d.candidatesHash,outcome:calls===1?'annotate':'rebuild-required',reason:'Synthetic immutable ledger is missing a KO and promotion; reconstruct the physical history.',positions:calls===1?positions:null}}
    })})

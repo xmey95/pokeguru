@@ -4,7 +4,7 @@ import {guideHash,type GuidePacket} from './matchup-guide-packet'
 import type {AiRunConfig} from '../shared/ai'
 
 const role='guide-transport-selection-v1'
-const workflowVersions={'minimum-visible-v1':1,'minimum-visible-v2':2,'minimum-visible-v3':3,'minimum-visible-v4':4} as const
+const workflowVersions={'minimum-visible-v1':1,'minimum-visible-v2':2,'minimum-visible-v3':3,'minimum-visible-v4':4,'minimum-visible-v5':5} as const
 export type GuideTransportVersion = typeof workflowVersions[keyof typeof workflowVersions]
 export type GuideTransportMarker=keyof typeof workflowVersions
 export function workflowTransportVersion(marker:unknown){

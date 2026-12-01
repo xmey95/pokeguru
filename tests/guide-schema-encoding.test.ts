@@ -20,6 +20,7 @@ it('inlines single-use children after parent sharing while retaining independent
   const next=minimizeGuideSchemaRefs(previous) as any
   for (const version of [undefined,1,2,3] as const) expect(encodeResourceGuideSchema(raw,version)).toEqual(previous)
   expect(encodeResourceGuideSchema(raw,4)).toEqual(next)
+  expect(encodeResourceGuideSchema(raw,5)).toEqual(next)
   expect(encodeResourceGuideSchema(previous,4)).toEqual(encodeResourceGuideSchema(previous,3))
   expect(Object.keys(next.$defs)).toHaveLength(1)
   expect(expandSchema(next)).toEqual(raw)

@@ -37,5 +37,8 @@ export function coherentGuideHistoricalTurn<T>(legacy:GuideSegmentRequest<T>,o:G
  const schema={anyOf:[object({outcome:literal('complete'),reason:p.reason,...common,body}),object({outcome:literal('rebuild-required'),reason:p.reason,...common,body:{type:'null'}})]}
  const read=(raw:unknown)=>{assertNativeScenarioSchema(raw,schema);return legacy.read(raw)}
  const {previousInvalid,...data}=legacy.data as any
- return withGuideSegmentRetry({...legacy,task:legacy.task+' Scegli prima il ramo outcome. Lo schema lega complete a un body completo e rebuild-required esclusivamente a body=null; non mescolare i due rami.',data:{...data,...previousInvalid?{previousTurnFormatFailure:previousInvalid}:{}},schema,read,cacheValidation:{id:'guide-finite-setup-turn-3',validate:raw=>{legacy.cacheValidation.validate(read(raw))}}},o.scope,o.archive)
+ const checkBoard=o.transportVersion===5
+   ? ' Prima di chiudere ogni attacco o effetto ricostruisci i danni cumulativi di ciascuna copia colpita, anche in Panchina. Confrontali con i PS stampati più i modificatori effettivi in quel momento. A parità o superamento dei PS, risolvi KO, scarti, Premi e, se dovuta, promozione prima di usare la posizione successiva. Se il KO era già dovuto in un turno congelato e manca dal registro, scegli rebuild-required, body=null e indica turno e copia.'
+   : ''
+ return withGuideSegmentRetry({...legacy,task:legacy.task+checkBoard+' Scegli prima il ramo outcome. Lo schema lega complete a un body completo e rebuild-required esclusivamente a body=null; non mescolare i due rami.',data:{...data,...previousInvalid?{previousTurnFormatFailure:previousInvalid}:{}},schema,read,cacheValidation:{id:'guide-finite-setup-turn-3',validate:raw=>{legacy.cacheValidation.validate(read(raw))}}},o.scope,o.archive)
 }

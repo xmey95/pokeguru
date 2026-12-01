@@ -2917,3 +2917,8 @@ Accettazione: distinzione tra saldo della singola stampa e somma completa della 
 
 - **Done** il 1° dicembre 2026 per R-07/R-10/R-13/R-14. I nuovi job riducono i riferimenti superflui nello schema di risposta e condividono i limiti ripetuti quando il conteggio completo migliora. Su 594 richieste di tre archivi, input visibile −0,89% (244.406 token) e schema −8,05% rispetto ad APP-265.
 - **Verifica.** Confronto con ciascuno schema nativo, riapertura di job v1–v3, test del flusso applicativo con provider sintetico, typecheck e build riusciti. APP-264 conserva la misura della fatturazione e dei retry sul prossimo uso ordinario. [Risultati, esclusioni e riproduzione](pilots/APP-259/TOKEN-COST-APP-266.md).
+
+## APP-267 — Prevenire le correzioni ricorrenti nel primo prompt
+
+- **Done** il 1° dicembre 2026 per R-07/R-10/R-13/R-14. I nuovi prompt verificano prove quantitative e danni letali già alla prima dichiarazione. Nei tre archivi il riferimento è di 10 risposte quantitative invalide su 99 primi tentativi, con altre 7 revisioni motivate.
+- **Verifica.** Replay delle 127 risposte quantitative disponibili con esiti identici fra i due lettori e istruzioni ridotte dell’81,79%. Typecheck, build e 214 test in 19 file superati. APP-264 conserva la misura dei retry su nuove risposte del modello. [Diagnosi e riproduzione](pilots/APP-259/FIRST-PASS-APP-267.md).

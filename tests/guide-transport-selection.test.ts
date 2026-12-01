@@ -16,11 +16,11 @@ it('pins compact selection on new app actions and retains it across paid recover
   authorizeAppGuideWorkflow(work,f.job,f.options.packet,config);expect(hasMinimumGuideTransport(work.archive)).toBe(true)
   work.archive.saveValue('guide-attempt-start','001',{sequence:1});const workflow=readAiWorkflow(dir,f.jobs,f.job.id)
   work.close();work=new AiAnalysisWork(dir,f.jobs,f.job.id,new AbortController().signal);authorizeAppGuideWorkflow(work,f.job,f.options.packet,config)
-  expect(guideTransportVersion(work.archive)).toBe(4);expect(readAiWorkflow(dir,f.jobs,f.job.id)).toEqual(workflow)
+  expect(guideTransportVersion(work.archive)).toBe(5);expect(readAiWorkflow(dir,f.jobs,f.job.id)).toEqual(workflow)
   expect(()=>pinMinimumGuideTransport(work.archive,f.options.packet,{...config,model:'different'})).toThrow('modello')
  }finally{work.close();f.close()}
 })
-it.each([1,2,3] as const)('retains the original format when reopening a paid v%i workflow',version=>{
+it.each([1,2,3,4] as const)('retains the original format when reopening a paid v%i workflow',version=>{
  const f=deliveryApplicationFixture(),dir=join(f.folder,'legacy-transport')
  let work=new AiAnalysisWork(dir,f.jobs,f.job.id,new AbortController().signal,{...appGuideWorkflowInput('matchup-generate',[],true),guideTransport:`minimum-visible-v${version}`})
  try{
@@ -30,7 +30,7 @@ it.each([1,2,3] as const)('retains the original format when reopening a paid v%i
   work=new AiAnalysisWork(dir,f.jobs,f.job.id,new AbortController().signal,appGuideWorkflowInput('matchup-generate',[],true))
   authorizeAppGuideWorkflow(work,f.job,f.options.packet,config)
   expect(guideTransportVersion(work.archive)).toBe(version)
-  expect(()=>pinMinimumGuideTransport(work.archive,f.options.packet,config,4)).toThrow('Versione')
+  expect(()=>pinMinimumGuideTransport(work.archive,f.options.packet,config,5)).toThrow('Versione')
  }finally{work.close();f.close()}
 })
 it('matches quantitative response contracts by ID and retains every fact, task and repair in the projected batch',()=>{
