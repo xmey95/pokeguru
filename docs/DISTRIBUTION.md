@@ -55,3 +55,11 @@ La [v0.3.12](https://github.com/xmey95/pokeguru/releases/tag/v0.3.12) è pubblic
 ## v0.3.13 — pubblicazione verificata
 
 La [v0.3.13](https://github.com/xmey95/pokeguru/releases/tag/v0.3.13) è stata costruita dal [workflow 42598250315](https://github.com/xmey95/pokeguru/actions/runs/42598250315) sul commit 5a6ba8321ee6b97c486968b852379f8b4bfa51ff. Verificati quattro pacchetti, quattro manifest e SHA256SUMS, inclusi i download effettivi e otto attestazioni con vincolo a commit/ref main/workflow. Windows SHA256: `2c9f869c2054735e4ecfed13144bb51ae778367c636e473a188680165f28da10`. [Rapporto completo](https://github.com/xmey95/pokeguru/blob/dev/docs/releases/v0.3.13-VERIFICATION.md). Restano firma ad hoc macOS, assenza di notarizzazione e verifica Finder esterna non attestata; non attribuire Authenticode Windows se non configurato.
+
+## v0.3.14
+
+Il tag stabile punta al commit `06451bea2d8f845aec03fb0ac1fb84626bc51ab5` su `main`. I quattro controlli CI sono passati su entrambe le PR. Il job Windows della seconda PR è passato al secondo tentativo dopo un timeout in un test delle guide. [PR verso dev](https://github.com/xmey95/pokeguru/pull/133) · [PR verso main](https://github.com/xmey95/pokeguru/pull/134).
+
+Confrontati i nove file scaricati con dimensioni e digest GitHub, i quattro pacchetti con i manifest e gli otto file elencati con SHA256SUMS. Verificata anche localmente l’attestazione dell’installer Windows x64 per il workflow, il commit e il ramo di origine. SHA-256 dell’installer `f9ad13a07a05bacfddc126f0c078ee4de3fcd57367f5b010bf1174903068feda`. [Release stabile](https://github.com/xmey95/pokeguru/releases/tag/v0.3.14) · [Workflow di pubblicazione](https://github.com/xmey95/pokeguru/actions/runs/46883033554).
+
+L’installer ufficiale ha aggiornato la build `0.3.14-catalogo.3` sulla macchina Windows di prova. Verificati il completamento dell’installazione, la versione `0.3.14` dell’eseguibile e del pacchetto applicativo e l’avvio di una finestra Pokéguru che risponde.

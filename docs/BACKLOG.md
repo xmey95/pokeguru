@@ -2925,4 +2925,4 @@ Accettazione: distinzione tra saldo della singola stampa e somma completa della 
 
 ## APP-268 — Pubblicare v0.3.14 e installare il pacchetto Windows
 
-- **In progress** il 2 dicembre 2026 per R-13/R-14. Integrare le ottimizzazioni delle guide in dev e main, verificare gli artefatti della release e la versione installata e avviata sulla macchina dell’utente.
+- **Done** il 2 dicembre 2026 per R-13/R-14. Integrate le ottimizzazioni in `dev` e `main` con le PR #133 e #134. Verificati i nove file pubblicati e l’attestazione dell’installer Windows. Installata la v0.3.14 sulla macchina dell’utente e verificati versione e avvio della finestra. [Dettagli della verifica](DISTRIBUTION.md#v0314).
