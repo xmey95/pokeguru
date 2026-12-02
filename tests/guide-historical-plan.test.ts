@@ -36,6 +36,12 @@ function turn(f:ReturnType<typeof fixture>){
 }
 it('expresses the exact v2 acceptance predicate in disjoint schema branches before generation',()=>{
  const f=fixture();try{const t=turn(f),r=coherentGuideHistoricalTurn(t.request,f.o)
+  const firstPass=coherentGuideHistoricalTurn(t.request,{...f.o,transportVersion:5})
+  expect(firstPass.schema).toEqual(r.schema)
+  expect(firstPass.data).toEqual(r.data)
+  expect(firstPass.task).toContain('danni cumulativi')
+  expect(r.task).not.toContain('danni cumulativi')
+  expect(firstPass.unitKey).not.toBe(r.unitKey)
   expect(r.cacheValidation.id).toBe('guide-finite-setup-turn-3')
   for(const raw of [{...t.complete,body:null},{...t.decline,body:{events:[]}}])expect(()=>r.read(raw)).toThrow()
   expect(t.reads).toBe(0);expect(r.read(t.complete)).toEqual(t.complete);expect(r.read(t.decline)).toEqual(t.decline);expect(t.reads).toBe(2)

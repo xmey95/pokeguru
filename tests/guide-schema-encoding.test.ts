@@ -1,5 +1,6 @@
 import {expect,it} from 'vitest'
-import {compactGuideSchema,guideSchemaStats,assertGuideSchemaBudget,shortGuideSchemaRefs} from '../src/main/guide-schema-encoding'
+import {compactGuideSchema,guideSchemaStats,assertGuideSchemaBudget,shortGuideSchemaRefs,minimizeGuideSchemaRefs,encodeResourceGuideSchema} from '../src/main/guide-schema-encoding'
+import {countGuideTokens} from '../src/main/guide-token-counter'
 
 export function expandSchema(schema:any):any{
   const expand=(value:any):any=>{
@@ -10,6 +11,50 @@ export function expandSchema(schema:any):any{
   }
   return expand(schema)
 }
+
+it('inlines single-use children after parent sharing while retaining independently shared nodes',()=>{
+  const leaf={type:'string',enum:['attack','#/$defs/d0']}, branch={type:'array',items:leaf,maxItems:7}
+  const record={type:'object',properties:{event:branch},required:['event'],additionalProperties:false}
+  const raw={type:'array',items:{anyOf:[record,record,record,record]}}
+  const previous=shortGuideSchemaRefs(compactGuideSchema(raw)) as any
+  const next=minimizeGuideSchemaRefs(previous) as any
+  for (const version of [undefined,1,2,3] as const) expect(encodeResourceGuideSchema(raw,version)).toEqual(previous)
+  expect(encodeResourceGuideSchema(raw,4)).toEqual(next)
+  expect(encodeResourceGuideSchema(raw,5)).toEqual(next)
+  expect(encodeResourceGuideSchema(previous,4)).toEqual(encodeResourceGuideSchema(previous,3))
+  expect(Object.keys(next.$defs)).toHaveLength(1)
+  expect(expandSchema(next)).toEqual(raw)
+  expect(expandSchema(previous)).toEqual(raw)
+  expect(countGuideTokens(JSON.stringify(next))).toBeLessThan(countGuideTokens(JSON.stringify(previous)))
+  expect(assertGuideSchemaBudget(next).enumValues).toBe(2)
+})
+
+it('preserves literal ref-shaped data and skips unsupported scopes and cycles',()=>{
+  const ref={$ref:'#/$defs/d0'}, leaf={const:{example:ref}}
+  const base={type:'array',items:ref,$defs:{d0:leaf}}
+  expect(minimizeGuideSchemaRefs(base)).toEqual({type:'array',items:leaf})
+  for(const custom of [
+    {...base,$id:'https://example.test/guide'}, {...base,not:ref},
+    {...base,items:{...ref,description:'sibling'}}, {...base,items:{$ref:'#/$defs/d0/const'}},
+    {...base,$defs:{d0:{items:ref}}}, {...base,items:{$defs:{d0:{type:'null'}},...ref}},
+  ]) expect(minimizeGuideSchemaRefs(custom)).toEqual(custom)
+})
+
+it('shares short scalar bounds across distinct properties only at a measured saving',()=>{
+  const amount={type:'integer',minimum:1,maximum:60}
+  const properties=Object.fromEntries(Array.from({length:50},(_,i)=>['damage'+i,amount]))
+  const raw={type:'object',properties,required:Object.keys(properties),additionalProperties:false}
+  const next=minimizeGuideSchemaRefs(raw) as any
+  expect(Object.values(next.$defs)).toEqual([amount])
+  expect(expandSchema(next)).toEqual(raw)
+  expect(assertGuideSchemaBudget(next).properties).toBe(50)
+  expect(countGuideTokens(JSON.stringify(next))).toBeLessThan(countGuideTokens(JSON.stringify(raw)))
+  const small={items:{anyOf:[amount,amount]}}
+  expect(minimizeGuideSchemaRefs(small)).toEqual(small)
+  const longName='a'.repeat(120000-Object.keys(properties).join('').length)
+  const atLimit={...raw,properties:{...properties,[longName]:amount},required:[...raw.required,longName]}
+  expect(minimizeGuideSchemaRefs(atLimit)).toEqual(atLimit)
+})
 
 it('rejects an unrequired derived property in the actual shared transport schema before a provider call',()=>{
  const node={type:'object',properties:{id:{type:'string'},replyTurn:{type:'integer'}},required:['id'],additionalProperties:false}

@@ -5,16 +5,36 @@ import {collectGuideAuditCandidates} from '../src/shared/guide-ledger-projection
 import {auditQuantityContext,renderAuditNarrative} from '../src/main/guide-audit-quantities'
 import {auditLanguageRequest} from '../src/main/guide-audit-language-review'
 import {guideSource} from '../src/main/matchup-guide-packet'
+import {countGuideTokens} from '../src/main/guide-token-counter'
+import {targetsWithoutNameSpans} from '../src/main/guide-quantitative-review-prompt'
 
-function fixture(text:string,version:1|2|3|4=2,printedRule?:string){
+function fixture(text:string,version:1|2|3|4=2,printedRule?:string,transportVersion?:4|5){
  const f=segmentFixture(),native:any=structuredClone(f.scenario)
  Object.assign(f.packet.basis,{promptVersion:'matchup-guide-28',analysisContract:'finite-evidence-1',asOf:'2026-11-05'})
  if(printedRule)f.packet.sources.push(guideSource('synthetic-rule','rules','Synthetic cardinality rule',null,printedRule))
  native.setupRounds=[{ours:{draw:'e',events:[],decision:{availableAttack:'Synthetic',choice:'Keep',reason:'Synthetic'},tactical:{cards:[],attacks:[],promotions:[],comparison:'Synthetic'}},opponent:{...structuredClone(f.opponent),decision:{availableAttack:'Synthetic',choice:'Keep',reason:'Synthetic'}}}]
  const packet=f.packet as any,facts=collectGuideAuditCandidates(native,packet,{kind:'setup'},true),context=auditQuantityContext(native,packet,facts,facts.locations[0]),target={id:'test-field',text,parts:auditText(text),allowedWindows:context.windows.map(w=>w.id),maximum:1600,anchorHash:'synthetic-physical-body'}
- const request=auditLanguageRequest([target],context,[{id:'turn',label:'Turn',value:1}],{packet:f.packet,scope:{projectId:'test',jobId:'test',configHash:'test',dependencyHash:'test'},archive:{values:()=>[]}} as any,24,version),data=request.data as any
+ const request=auditLanguageRequest([target],context,[{id:'turn',label:'Turn',value:1}],{transportVersion,packet:f.packet,scope:{projectId:'test',jobId:'test',configHash:'test',dependencyHash:'test'},archive:{values:()=>[]}} as any,24,version),data=request.data as any
  return {context,request,data,pass:()=>auditLanguagePass(data)}
 }
+it('gives the new critic a narrower first-pass task and preserves a justified revision when the quote lacks the count',()=>{
+ const claim='Il requisito è 1.',quote='If there is no Stadium in play, this attack does nothing.'
+ const old=fixture(claim,4,quote,4),next=fixture(claim,4,quote,5)
+ const size=(r:typeof next.request)=>countGuideTokens(r.instructions)+countGuideTokens(r.task)
+ expect(size(next.request)).toBeLessThan(size(old.request))
+ expect(next.request.task).toContain('Nei target t0 nessuno span')
+ const raw=next.pass(),a=raw.targets.t0.annotations[0]
+ Object.assign(a,{kind:'source',declaredCount:1,source:{id:'synthetic-rule',quote}})
+ expect(()=>next.request.read(raw)).toThrow('valore assente dalla citazione')
+ Object.assign(a,{kind:'unproven',source:null})
+ raw.verdict='revise';raw.targets.t0.findings=[{quote:claim,reason:'La condizione non stabilisce la quantità affermata.'}]
+ expect(next.request.read(raw).verdict).toBe('revise')
+})
+it('keeps name classification available for repeated names and literal source IDs',()=>{
+ const names=[{name:'Carta 2'}],sources=[{id:'card:lab-1'}]
+ const target=(key:string,text:string,token:string)=>{const start=text.lastIndexOf(token);return {key,parts:[{text}],spans:[{partIndex:0,start,end:start+token.length}]}}
+ expect(targetsWithoutNameSpans([target('t0','Carta 2 e Carta 2','2'),target('t1','Dopo Carta 2 serve Stage 2','2'),target('t2','Vedi card:lab-1','1')],names,sources)).toEqual(['t1'])
+})
 it.each(['Nessuna promozione serve.','Non serve alcuna promozione.','Confronta entrambi gli attacchi.','Una linea prudente conserva il pivot.'])('accepts a contextual qualitative judgment, never a lexical exemption: %s',text=>{
  const f=fixture(text);expect(renderAuditNarrative(auditText(text),f.context,1600,undefined,3)).toBe(text);expect(()=>f.request.read(f.pass())).not.toThrow()
 })

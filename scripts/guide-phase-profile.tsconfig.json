@@ -8,5 +8,5 @@
     "outDir": "../.verify/guide-phase-profile"
   },
   "include": [],
-  "files": ["./guide-phase-profile.ts"]
+  "files": ["./guide-phase-profile.ts", "./guide-token-replay.ts", "./guide-prompt-replay.ts"]
 }
