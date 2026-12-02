@@ -2922,3 +2922,7 @@ Accettazione: distinzione tra saldo della singola stampa e somma completa della 
 
 - **Done** il 1° dicembre 2026 per R-07/R-10/R-13/R-14. I nuovi prompt verificano prove quantitative e danni letali già alla prima dichiarazione. Nei tre archivi il riferimento è di 10 risposte quantitative invalide su 99 primi tentativi, con altre 7 revisioni motivate.
 - **Verifica.** Replay delle 127 risposte quantitative disponibili con esiti identici fra i due lettori e istruzioni ridotte dell’81,79%. Typecheck, build e 214 test in 19 file superati. APP-264 conserva la misura dei retry su nuove risposte del modello. [Diagnosi e riproduzione](pilots/APP-259/FIRST-PASS-APP-267.md).
+
+## APP-268 — Pubblicare v0.3.14 e installare il pacchetto Windows
+
+- **In progress** il 2 dicembre 2026 per R-13/R-14. Integrare le ottimizzazioni delle guide in dev e main, verificare gli artefatti della release e la versione installata e avviata sulla macchina dell’utente.

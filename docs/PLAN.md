@@ -117,6 +117,8 @@ L’istruzione «non imporre tetti, arriviamo ad una guida definitiva, poi ottim
 
 ## Ripresa
 
+- **APP-268, 2 dicembre 2026.** Preparata la patch v0.3.14 per integrare APP-262, APP-263 e APP-265–267. Il task comprende pubblicazione da main e prova di avvio dell’installer Windows pubblicato. [Note di versione](releases/v0.3.14.md).
+
 - **APP-267, 1° dicembre 2026.** I nuovi prompt chiedono di verificare le quantità alla prima stesura e di risolvere i KO prima di usare la posizione successiva. Il riferimento storico del critico quantitativo è di 10 risposte invalide e 7 revisioni motivate su 99 prime risposte. Alla prossima guida APP-264 userà questi due indicatori separati. [Prove e riproduzione](pilots/APP-259/FIRST-PASS-APP-267.md).
 
 - **APP-266, 1° dicembre 2026.** Il trasporto v4 riduce i token dello schema dell’8,05%. Su 594 richieste storiche l’input visibile complessivo scende di 244.406 token (0,89%) rispetto ad APP-265. Il confronto include l’equivalenza con gli schemi nativi e la riapertura dei job precedenti. APP-264 conserva la misura del consumo effettivo sulla prossima guida ordinaria. [Prove ed esclusioni](pilots/APP-259/TOKEN-COST-APP-266.md).
