@@ -1,5 +1,7 @@
 import {auditLanguageSpans} from './guide-audit-quantities'
 
+export const missingAuditQuoteValue = 'Audit semantico: valore assente dalla citazione.'
+
 /** Printed rule quantities only. This never supplies an inventory balance or
  * proves the semantic relation between a quote and a claim: the independent
  * critic and full game reader remain mandatory. Exact quote matching precedes

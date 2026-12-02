@@ -2863,7 +2863,7 @@ Accettazione: distinzione tra saldo della singola stampa e somma completa della 
 
 ## APP-261 — Integrare e pubblicare la release v0.3.13
 
-- **Stato:** In progress (09-11-2026). Pubblicazione remota esplicitamente autorizzata dall’utente; preparazione locale conclusa, CI e distribuzione da completare.
+- **Stato:** Done (09-11-2026). Release v0.3.13 pubblicata e verificata, documenti e ripresa aggiornati.
 - **Autorizzazione:** richiesta utente «facciamo una nuova release»:integrazione tramite dev/main,CI e pubblicazione secondo il flusso esistente. Supera le esclusioni di rilascio dei precedenti incrementi.
 - **Perimetro:** guida approfondita e ottimizzazione APP-259/260,conservando le funzioni già distribuite nella v0.3.12 e i dati personali. Nessuna nuova inferenza reale o modifica manuale alle guide approvate.
 - **Stato reale:** checkout originale task/app-172-desktop-refinements a f3d2875,590file locali modificati/nuovi (25,2MB) prima delle note di rilascio; origin/dev9837f3c,main9ee6af1,ultima releasev0.3.12. Lavoro locale preservato:integrazione in checkout separato,snapshot e confronti prima dei cambiamenti.
@@ -2882,3 +2882,47 @@ Accettazione: distinzione tra saldo della singola stampa e somma completa della 
 - **Download ufficiali via API (09-11-2026):** secondo run42583759855 conferma504 ripetuti su URL browser Windows/Intel. Download reale via GitHub API riuscito: Electron45 Windows158.223.852byte, SHA256 ae53887a23bb640369c93dbd38c408a2af5c0deb86f2fa76c6c244cb444b7f47, coincidente con il digest ufficiale. Trasporto CI limitato ai repository electron/electron ed electron-userland/electron-builder-binaries, checksum SDK mantenuti e disabilitazione rifiutata; nessuna modifica a node_modules o ai validatori. Runtime già verificato riusato nel packaging. Codice dell’app e guide invariati.
 
 - **Isolamento risorse Intel (09-11-2026):** run42585475915 ha superato Linux, Windows e Apple Silicon, inclusi pacchetti/installazione/firme. Intel:1351pass/56esclusi e11timeout in4file, nessun errore di asserzione; esempio file198,7→453,2s e385,2→754,3s fra runner. Il test a tre riparazioni passa in155,7s col budget già corretto. Suite seriale solo su Intel per ridurre contesa fra fixture pesanti; nessun altro timeout, caso o controllo modificato. Codice app e guide immutati. Il tentativo di retry del vecchio head viene sostituito dal giro completo sul nuovo candidato.
+
+- **APP-261 — release v0.3.13 pubblicata e verificata (09-11-2026):** [release](https://github.com/xmey95/pokeguru/releases/tag/v0.3.13), [workflow](https://github.com/xmey95/pokeguru/actions/runs/42598250315), commit 5a6ba8321ee6b97c486968b852379f8b4bfa51ff. PR129→dev e PR130→main integrate dopo quattro gate verdi ciascuna. Quattro pacchetti/nove asset verificati dai download effettivi: checksum, manifest, tag/commit e otto attestazioni vincolate al ref main e al workflow. Suite: 1.362 test passati, 56 esclusi e zero errori su 239 file; prove Electron, installazione Windows e DMG/firme ad hoc passate. Tre guide originali e relativi hash conservati; zero nuove generazioni AI. Correzioni CI riguardano trasporto ufficiale con checksum e isolamento Intel, non codice applicativo o controlli. Windows SHA256 2c9f869c2054735e4ecfed13144bb51ae778367c636e473a188680165f28da10. [Rapporto finale](https://github.com/xmey95/pokeguru/blob/dev/docs/releases/v0.3.13-VERIFICATION.md). Limiti di metagame, orizzonte tattico e firme native restano dichiarati.
+
+
+## APP-262 — Profilo per fase e riduzione del costo locale delle guide
+
+- **Stato:** Done (09-11-2026), perimetro comparativo concluso; limite assoluto delle risorse esplicito sotto.
+- **Requisiti:** R-07/R-10/R-11/R-13/R-14.
+- **Ambito:** misurare chiamate, tempi e token per fase distinguendo freddo, riparazioni, ripresa e replay/cache; correggere il primo collo di bottiglia concreto, generale e reversibile. Nessuna release o rigenerazione delle tre guide valide.
+- **Accettazione:** confronto prima/dopo su copie isolate con contenuti, evidenze, prompt/schema e controlli equivalenti; regressioni di integrità, isolamento, recupero raw e arresti diagnostici; limiti delle misure dichiarati. Nessun nuovo tetto di chiamate/riparazioni.
+- **Base:** dev1712533c82309a5c86df334bbd79b7180dfb3e53, main5a6ba8321ee6b97c486968b852379f8b4bfa51ff verificati via GitHub; worktree `.verify/app262-guide-performance/worktree`, ramo `task/app-262-guide-phase-performance`. Originale sporco preservato.
+- **Risultato:** selezione audit con filtri congiunti ordinati, tutti i byte e lettori ancora verificati; profiler storico per fase con usage mancanti espliciti. Replay 714.272→325.805 s (−54.4%), RSS 1404.148→1363.633 MiB (−2.9%). ABBA −57.1%, byte −50%, letture JSON 1.882→384, risultati identici.
+- **Verifiche:** 322 passati, 1 fallito, 0 esclusi, 35 file come ultimo esito per file, non un unico giro verde (318 pass/1 timeout parallelo, file del flusso ripetuto da solo a limite invariato); typecheck/build/profiler e tre approvazioni reali riletti, 1062 file originali intatti. Prompt/schema/budget ed evidenze identici; zero nuove AI. Esperimento schema escluso per RSS, negativi conservati.
+- **Limite aperto:** ciclo sintetico 81.236 s/2.343 s/887.680 MiB; gate 60 s/10 s/768 MiB negativo nel giro finale, conservato e non promosso a pass. Base invariata negativa a 98,624 s. Nessuna soglia modificata o test fallito nascosto: Done riguarda il primo miglioramento comparativo autorizzato, non la garanzia di tempo assoluto. APP-263 conserva il seguito. [Rapporto completo](pilots/APP-259/OPTIMIZATION-APP-262.md), manifest locale `.verify/app262-guide-performance/qualification.json`.
+
+## APP-263 — Misurare e ridurre i token di input delle guide
+
+- **Done** il 1° dicembre 2026 per R-07/R-10/R-11/R-13/R-14. L’utente ha richiesto la diagnosi e la correzione dei consumi di token. La verifica del tempo e della memoria del ciclo a freddo prosegue in APP-264.
+- **Evidenza.** Su tre archivi, 37.519.018 token di input registrati, 583 invii e quattro ripetizioni esatte del prompt. 103 batch contengono almeno un retry. Il planner ora elimina le voci di dizionario superflue anche sotto budget. Il critico quantitativo riceve una sola copia dello schema, i dati pertinenti e un feedback specifico per le citazioni respinte.
+- **Verifica.** Input visibile −7,73% su 54 richieste campionate per fase e −16,74% sui 130 audit quantitativi completi. Typecheck, build e 225 test mirati superati. Archivi e guide approvati verificati tramite SHA-256. Consumo end-to-end da osservare sulla prossima guida richiesta. [Diagnosi, dati e riproduzione](pilots/APP-259/TOKEN-COST-APP-263.md).
+
+## APP-264 — Verificare il costo end-to-end della prossima guida e il ciclo locale a freddo
+
+- **Backlog** per R-07/R-10/R-11/R-13/R-14. Eredita da APP-263 la verifica del ciclo sintetico a freddo e della ripresa, con riferimento 60 s/10 s/768 MiB. L’ultimo esito negativo è registrato in APP-262.
+- Al primo nuovo uso ordinario distinguere generazione, riprese e riparazioni, uso registrato per fase, input in cache, usage mancanti ed esito qualitativo. Conservare le tre guide già approvate. Il beneficio dovuto a eventuali chiamate evitate richiede misure reali.
+
+## APP-265 — Ridurre l’input dei controlli fisici e i testi ripetuti delle guide
+
+- **Done** il 1° dicembre 2026 per R-07/R-10/R-13/R-14. Su richiesta dell’utente, il nuovo trasporto invia i soli metadati degli aggregati in due fasi fisiche e condivide prefissi e suffissi testuali quando si ottiene un prompt più piccolo.
+- **Verifica.** Rispetto ad APP-263, input visibile −3,14% su 54 mediane per fase, −21,70% sui 130 audit quantitativi e −42,95% sulle 32 riparazioni della posizione. Dati riespansi e riconciliati con gli originali, typecheck e build riusciti, 247 test in 26 file superati in un unico giro. I job v1 e v2 mantengono le proprie richieste alla riapertura. Il consumo conteggiato dal provider sul prossimo uso ordinario resta in APP-264. [Rapporto e riproduzione](pilots/APP-259/TOKEN-COST-APP-265.md).
+
+## APP-266 — Ridurre i riferimenti superflui nello schema delle guide
+
+- **Done** il 1° dicembre 2026 per R-07/R-10/R-13/R-14. I nuovi job riducono i riferimenti superflui nello schema di risposta e condividono i limiti ripetuti quando il conteggio completo migliora. Su 594 richieste di tre archivi, input visibile −0,89% (244.406 token) e schema −8,05% rispetto ad APP-265.
+- **Verifica.** Confronto con ciascuno schema nativo, riapertura di job v1–v3, test del flusso applicativo con provider sintetico, typecheck e build riusciti. APP-264 conserva la misura della fatturazione e dei retry sul prossimo uso ordinario. [Risultati, esclusioni e riproduzione](pilots/APP-259/TOKEN-COST-APP-266.md).
+
+## APP-267 — Prevenire le correzioni ricorrenti nel primo prompt
+
+- **Done** il 1° dicembre 2026 per R-07/R-10/R-13/R-14. I nuovi prompt verificano prove quantitative e danni letali già alla prima dichiarazione. Nei tre archivi il riferimento è di 10 risposte quantitative invalide su 99 primi tentativi, con altre 7 revisioni motivate.
+- **Verifica.** Replay delle 127 risposte quantitative disponibili con esiti identici fra i due lettori e istruzioni ridotte dell’81,79%. Typecheck, build e 214 test in 19 file superati. APP-264 conserva la misura dei retry su nuove risposte del modello. [Diagnosi e riproduzione](pilots/APP-259/FIRST-PASS-APP-267.md).
+
+## APP-268 — Pubblicare v0.3.14 e installare il pacchetto Windows
+
+- **In progress** il 2 dicembre 2026 per R-13/R-14. Integrare le ottimizzazioni delle guide in dev e main, verificare gli artefatti della release e la versione installata e avviata sulla macchina dell’utente.

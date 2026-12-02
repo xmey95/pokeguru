@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 import {memoGuideJson} from './guide-value-cache'
+import {countGuideTokens} from './guide-token-counter'
+import type {GuideTransportVersion} from './guide-transport-selection'
 
 type Schema=Record<string,any>
 const childMaps=['properties','$defs'],childNodes=['items','additionalProperties'],childArrays=['anyOf','oneOf','allOf']
@@ -56,6 +58,99 @@ function shortGuideSchemaRefsUncached(schema:object):object{
  const result=visit(root);result.$defs=Object.fromEntries(Object.entries(result.$defs).map(([name,node])=>[names.get(name)!,node]));return result
 }
 
+export function encodeResourceGuideSchema(native: object, version: GuideTransportVersion | undefined): object {
+  const shortened = shortGuideSchemaRefs(compactGuideSchema(native))
+  return (version ?? 0) >= 4 && !Object.hasOwn(native, '$defs') ? minimizeGuideSchemaRefs(shortened) : shortened
+}
+
+const schemaStringLimit = 120000
+const transportKeywords = new Set([...schemaKeys, '$ref', 'type', 'const', 'enum', 'required',
+  'minItems', 'maxItems', 'minLength', 'maxLength', 'minimum', 'maximum', 'pattern',
+  'description', 'title', 'format', 'uniqueItems', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'])
+const scalarBounds = new Set(['type','pattern','minLength','maxLength','minimum','maximum',
+  'exclusiveMinimum','exclusiveMaximum','multipleOf'])
+
+function definitionAlias(index: number): string {
+  let name = ''
+  do {
+    name = String.fromCharCode(97 + index % 26) + name
+    index = Math.floor(index / 26) - 1
+  } while (index >= 0)
+  return name
+}
+
+/** The original encoder counts occurrences before sharing their parents. Count
+ * the surviving edges in the wire schema instead. Only rewrite the closed,
+ * child-first DAG produced by our encoder. Other JSON Schema dialects and
+ * reference scopes keep their original representation. */
+export function minimizeGuideSchemaRefs(schema: object): object {
+  const root = schema as Schema
+  if (!root.$defs && !root.properties && !root.items && !root.anyOf) return root
+  return memoGuideJson('minimal-schema-refs-v1', root, () => {
+    const {$defs = {}, ...body} = root
+    const definitions = new Map<string, {node: Schema, uses: number, alias: string}>()
+    // The historical encoder also leaves small inline scalar bounds in place
+    // even when many unrelated fields repeat them. Count them in the same DAG.
+    const boundedLeaves = new Map<string, {node: Schema, uses: number, alias: string}>()
+    const bounded = (node: Schema) => (node.type === 'string' || node.type === 'integer' || node.type === 'number') &&
+      Object.keys(node).length > 1 && Object.keys(node).every(key => scalarBounds.has(key))
+    let supported = true
+    function count(node: Schema): void {
+      if (!supported) return
+      if (!node || typeof node !== 'object' || Array.isArray(node) ||
+          Object.keys(node).some(key => !transportKeywords.has(key)) || node.$defs) {
+        supported = false
+      } else if (node.$ref !== undefined) {
+        const target = definitions.get(node.$ref)
+        if (target && Object.keys(node).length === 1) target.uses++
+        else supported = false
+      } else if (bounded(node)) {
+        const key = JSON.stringify(node), prior = boundedLeaves.get(key)
+        if (prior) prior.uses++
+        else boundedLeaves.set(key, {node, uses: 1, alias: ''})
+      } else eachChild(node, count)
+    }
+    for (const [name, node] of Object.entries($defs)) {
+      if (!/^d[0-9a-z]+$/.test(name)) return root
+      count(node as Schema)
+      definitions.set('#/$defs/' + name, {node: node as Schema, uses: 0, alias: ''})
+    }
+    count(body)
+    if (!supported || [...definitions.values()].some(d => !d.uses)) return root
+    const shared = [...definitions.values()].filter(d => d.uses > 1)
+    shared.sort((a, b) => b.uses - a.uses).forEach((def, i) => { def.alias = definitionAlias(i) })
+    const leaves: [string, Schema][] = []
+    for (const [json, leaf] of boundedLeaves) {
+      if (leaf.uses < 3) continue
+      const alias = definitionAlias(shared.length + leaves.length)
+      const literalTokens = countGuideTokens(json), refTokens = countGuideTokens(JSON.stringify({$ref: '#/$defs/' + alias}))
+      if (leaf.uses * (literalTokens - refTokens) > literalTokens + countGuideTokens(JSON.stringify(alias)) + 2) {
+        leaf.alias = alias
+        leaves.push([alias, structuredClone(leaf.node)])
+      }
+    }
+    if (!definitions.size && !leaves.length) return root
+    function rewrite(node: Schema): Schema {
+      const def = definitions.get(node.$ref)
+      if (def) return def.alias ? {$ref: '#/$defs/' + def.alias} : rewrite(def.node)
+      if (leaves.length && bounded(node)) {
+        const leaf = boundedLeaves.get(JSON.stringify(node))
+        if (leaf?.alias) return {$ref: '#/$defs/' + leaf.alias}
+      }
+      return children(node, rewrite)
+    }
+    const result = rewrite(body)
+    if (shared.length || leaves.length) {
+      const entries = [...definitions.values()].filter(d => d.alias).map(d => [d.alias, rewrite(d.node)])
+      result.$defs = Object.fromEntries([...leaves, ...entries])
+    }
+    const original = JSON.stringify(root), candidate = JSON.stringify(result)
+    return Buffer.byteLength(candidate) <= Buffer.byteLength(original) &&
+      (!leaves.length || guideSchemaStats(result).stringCharacters <= schemaStringLimit) &&
+      countGuideTokens(candidate) < countGuideTokens(original) ? result : root
+  })
+}
+
 export function guideSchemaStats(schema:object){
   let properties=0,enumValues=0,stringCharacters=0
   const walk=(s:Schema):void=>{
@@ -71,7 +166,7 @@ export function guideSchemaStats(schema:object){
 
 export function assertGuideSchemaBudget(schema:object){
   const stats=guideSchemaStats(schema)
-  if(stats.properties>5000||stats.enumValues>1000||stats.stringCharacters>120000)throw new Error(`Schema guida oltre i limiti locali: ${JSON.stringify(stats)}. Nessun vincolo rimosso e nessuna chiamata inviata.`)
+  if(stats.properties>5000||stats.enumValues>1000||stats.stringCharacters>schemaStringLimit)throw new Error(`Schema guida oltre i limiti locali: ${JSON.stringify(stats)}. Nessun vincolo rimosso e nessuna chiamata inviata.`)
   const strict=(node:Schema):void=>{
     if(node.type==='object'&&node.properties){
       const fields=Object.keys(node.properties),required=node.required
